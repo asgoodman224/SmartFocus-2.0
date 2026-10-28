@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View, type TextInputInstance } from 'react-native';
 
 import { AppText, Button, Card, Screen, ScreenHeader, TextField } from '@/components/ui';
 import { useAuth } from '@/auth/AuthProvider';
@@ -13,7 +13,7 @@ const MIN_PASSWORD_LENGTH = 8;
 export default function SignInScreen() {
   const styles = useStyles(createStyles);
   const { signIn, signUp } = useAuth();
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const [mode, setMode] = useState<Mode>('signIn');
   const [email, setEmail] = useState('');

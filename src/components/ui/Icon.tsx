@@ -24,7 +24,8 @@ export function Icon({ name, size = 'md', color }: IconProps) {
     <Ionicons
       name={name}
       size={typeof size === 'number' ? size : layout.iconSize[size]}
-      color={color ?? colors.textPrimary}
+      // RN 0.88 widened ColorValue to include numbers; Ionicons only takes string or platform colors.
+      color={(color ?? colors.textPrimary) as string}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     />

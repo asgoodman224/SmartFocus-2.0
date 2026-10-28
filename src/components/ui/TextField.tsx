@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
 import { MAX_FONT_SCALE, useStyles, useTheme, type Theme } from '@/theme';
 
@@ -10,7 +10,7 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
 }
 
 /** A labeled single-line text input. */
-export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField({ label, ...rest }, ref) {
+export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function TextField({ label, ...rest }, ref) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
 
