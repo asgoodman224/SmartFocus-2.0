@@ -2,16 +2,22 @@
 
 SmartFocus uses smartphone behavioral data (app usage, pickups, notifications) and short self check-ins to help people understand patterns in their digital habits, focus and wellbeing.
 
-This repository currently contains the **mobile frontend** (iOS and Android), built with React Native, Expo, TypeScript and Expo Router. The backend (Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL) is not built yet; the app runs on realistic mock data until it is.
+This repository currently contains the **mobile frontend** (iOS and Android), built with React Native, Expo, TypeScript and Expo Router. It talks to the SmartFocus API (Node.js and Express) on the `backend` branch; there is no mock data, so the API must be running.
 
 ## Getting started
 
 Requirements: Node.js 20+ and the [Expo Go](https://expo.dev/go) app on your phone (or an iOS Simulator / Android Emulator).
 
+1. Start the API (from a checkout of the `backend` branch): `cd backend && npm install && cp .env.example .env && npm start`. It runs on port 3000.
+2. Point the app at it: `cp .env.example .env` here and set `EXPO_PUBLIC_API_URL` to `http://<your-computer-LAN-IP>:3000` (run `ipconfig` / `ifconfig`; `localhost` only works for web).
+3. Start the app:
+
 ```sh
 npm install
 npx expo start
 ```
+
+Sign in as `demo@smartfocus.dev` / `smartfocus-demo` for four weeks of sample data, or create an account.
 
 Scan the QR code with Expo Go (Android) or the Camera app (iOS).
 
@@ -34,8 +40,8 @@ src/
 │   ├── ui/         Design-system building blocks (AppText, Button, Card, ListRow, ...)
 │   └── data/       Data display (MetricTile, BarChart, CategoryBreakdown, InsightCard)
 ├── theme/          Design tokens (colors, typography, spacing) and ThemeProvider
+├── auth/           AuthProvider: sign-in state, token kept in SecureStore
 ├── services/       API layer: the only code that talks to the backend
-├── mocks/          Mock backend responses used until the API exists
 ├── hooks/          useAsync (loading / error / refresh) and focus helpers
 ├── types/          Domain models, mirroring the future Pydantic schemas
 ├── constants/      Shared display metadata (e.g. usage categories)
@@ -82,12 +88,6 @@ const createStyles = (theme: Theme) =>
 
 ## Connecting the backend
 
-All data flows through `src/services/smartfocusApi.ts`, which returns the types in `src/types/models.ts`.
+All data flows through `src/services/smartfocusApi.ts`, which returns the types in `src/types/models.ts`. Requests carry `Authorization: Bearer <token>` from the signed-in session; a 401 signs the user out and returns them to the sign-in screen.
 
-1. Implement the endpoints listed in `smartfocusApi.ts` in FastAPI, returning those shapes. Use Pydantic's `alias_generator=to_camel` so JSON keys are camelCase.
-2. Create a `.env` file:
-   ```
-   EXPO_PUBLIC_API_URL=http://<your-computer-LAN-IP>:8000
-   EXPO_PUBLIC_USE_MOCK_DATA=false
-   ```
-3. Restart `npx expo start`. No screen code needs to change.
+`EXPO_PUBLIC_API_URL` in `.env` sets the server. Restart `npx expo start` after changing it.
