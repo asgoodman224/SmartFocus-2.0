@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInputInstance } from 'react-native';
 
-import { AppText, Button, Card, Screen, ScreenHeader, TextField } from '@/components/ui';
+import { AppText, Button, Card, Screen, ScreenHeader, TextField, Toggle } from '@/components/ui';
 import { useAuth } from '@/auth/AuthProvider';
 import { ApiError } from '@/services';
 import { useStyles, type Theme } from '@/theme';
@@ -18,6 +18,7 @@ export default function SignInScreen() {
   const [mode, setMode] = useState<Mode>('signIn');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [emailReminders, setEmailReminders] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -29,7 +30,8 @@ export default function SignInScreen() {
     setIsSubmitting(true);
     setError(undefined);
     try {
-      await (isSignUp ? signUp : signIn)(email.trim(), password);
+      if (isSignUp) await signUp(email.trim(), password, { emailReminders });
+      else await signIn(email.trim(), password);
       // On success the navigator switches to the tabs; this screen unmounts.
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Something went wrong. Please try again.');
@@ -80,6 +82,22 @@ export default function SignInScreen() {
           />
         </View>
 
+        {isSignUp && (
+          <View style={styles.optIn}>
+            <View style={styles.optInText}>
+              <AppText variant="body">Email me a daily reminder</AppText>
+              <AppText variant="footnote" tone="secondary">
+                At 8 PM if you haven't checked in. Turn it off anytime in Settings.
+              </AppText>
+            </View>
+            <Toggle
+              value={emailReminders}
+              onValueChange={setEmailReminders}
+              accessibilityLabel="Email me a daily check-in reminder"
+            />
+          </View>
+        )}
+
         {error && (
           <AppText variant="footnote" tone="danger" accessibilityLiveRegion="polite" style={styles.error}>
             {error}
@@ -111,6 +129,16 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     fields: {
       gap: theme.spacing.lg,
+    },
+    optIn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.md,
+      marginTop: theme.spacing.xl,
+    },
+    optInText: {
+      flex: 1,
+      gap: theme.spacing.xxs,
     },
     error: {
       marginTop: theme.spacing.md,

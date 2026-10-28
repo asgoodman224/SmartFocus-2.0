@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, ApiError } from '@/services';
 import { setAuthToken, setUnauthorizedHandler } from '@/services/http';
 import { tokenStorage } from '@/services/tokenStorage';
-import type { Account } from '@/types/models';
+import type { Account, AccountUpdate } from '@/types/models';
 
 type AuthStatus = 'restoring' | 'signedOut' | 'signedIn';
 
@@ -11,8 +11,9 @@ interface AuthContextValue {
   status: AuthStatus;
   account: Account | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string, options?: { emailReminders?: boolean }) => Promise<void>;
   signOut: () => Promise<void>;
+  updateAccount: (changes: AccountUpdate) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -77,8 +78,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (email: string, password: string) => {
-      const { token, account } = await api.signUp({ email, password, timezone: deviceTimeZone() });
+    async (email: string, password: string, options: { emailReminders?: boolean } = {}) => {
+      const { token, account } = await api.signUp({
+        email,
+        password,
+        timezone: deviceTimeZone(),
+        emailReminders: options.emailReminders ?? false,
+      });
       await startSession(token, account);
     },
     [startSession],
@@ -90,9 +96,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clearSession();
   }, [clearSession]);
 
+  const updateAccount = useCallback(async (changes: AccountUpdate) => {
+    setAccount(await api.updateMe(changes));
+  }, []);
+
   const value = useMemo(
-    () => ({ status, account, signIn, signUp, signOut }),
-    [status, account, signIn, signUp, signOut],
+    () => ({ status, account, signIn, signUp, signOut, updateAccount }),
+    [status, account, signIn, signUp, signOut, updateAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

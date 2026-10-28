@@ -137,13 +137,20 @@ export interface Account {
   email: string;
   /** IANA time zone, e.g. "America/New_York". Reports use the user's local days. */
   timezone: string;
+  /** Daily check-in reminder email, sent in the evening if there's no check-in yet. */
+  emailReminders: boolean;
 }
+
+/** PATCH /v1/me request body. */
+export type AccountUpdate = Partial<Pick<Account, 'timezone' | 'emailReminders'>>;
 
 /** POST /v1/auth/sign-in and /v1/auth/sign-up request body. */
 export interface Credentials {
   email: string;
   password: string;
   timezone: string;
+  /** Sign-up only. */
+  emailReminders?: boolean;
 }
 
 export interface AuthResponse {

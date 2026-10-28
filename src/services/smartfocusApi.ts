@@ -1,5 +1,6 @@
 import type {
   Account,
+  AccountUpdate,
   ActivityReport,
   AuthResponse,
   CheckIn,
@@ -38,6 +39,10 @@ export function signOut(): Promise<void> {
 
 export function getMe(): Promise<Account> {
   return request('/v1/me');
+}
+
+export function updateMe(changes: AccountUpdate): Promise<Account> {
+  return request('/v1/me', { method: 'PATCH', body: JSON.stringify(changes) });
 }
 
 export function getDailySummary(): Promise<DailySummary> {

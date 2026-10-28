@@ -105,5 +105,6 @@ All of these work in Expo Go except where noted. Code lives in `src/device/`.
 | Export data as JSON to Files, AirDrop, Mail… | Share sheet via `expo-sharing` + `expo-file-system` | Settings → Privacy |
 | Haptic feedback on rating and saving a check-in | Taptic Engine via `expo-haptics` | Check-In |
 | Secure session token | Keychain via `expo-secure-store` | Sign-in |
+| Daily check-in **email** at 8 PM if you haven't checked in (opt-in at sign-up) | Sent by the API; see the backend README for email setup | Sign-up, Settings → Notifications |
 
 **Not possible on iPhone:** other apps' screen time, pickups and notification counts. iOS has no API that lets an app read these and send them to a server; the app reports these sources as "Unavailable". Apple's Screen Time API (FamilyControls / DeviceActivity) can only *display* usage inside a sandboxed extension, needs Apple's Family Controls entitlement and a development build, and is not wired up.

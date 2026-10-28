@@ -99,7 +99,8 @@ function confirmSignOut(signOut: () => Promise<void>) {
 
 export default function SettingsScreen() {
   const { preference, setPreference } = useThemePreference();
-  const { account, signOut } = useAuth();
+  const { account, signOut, updateAccount } = useAuth();
+  const [isSavingEmail, setIsSavingEmail] = useState(false);
   const appLock = useAppLock();
   const dataSources = useAsync(() => api.getDataSources());
   const { revalidate: revalidateSources } = dataSources;
@@ -120,6 +121,17 @@ export default function SettingsScreen() {
     setReminders((current) => ({ ...current, [id]: !enabled }));
     if (result === 'denied') {
       showOpenSettings('Allow notifications', 'To get reminders, turn on notifications for SmartFocus in Settings.');
+    }
+  }
+
+  async function toggleEmailReminder(enabled: boolean) {
+    setIsSavingEmail(true);
+    try {
+      await updateAccount({ emailReminders: enabled });
+    } catch (caught) {
+      Alert.alert('Could not save', caught instanceof Error ? caught.message : 'Please try again.');
+    } finally {
+      setIsSavingEmail(false);
     }
   }
 
@@ -193,15 +205,28 @@ export default function SettingsScreen() {
       <Section title="Notifications">
         <ListGroup>
           <ListRow
+            icon="mail-outline"
+            title="Email reminder"
+            subtitle={`8:00 PM if you haven't checked in${account ? `, to ${account.email}` : ''}`}
+            trailing={
+              <Toggle
+                value={account?.emailReminders ?? false}
+                onValueChange={(on) => void toggleEmailReminder(on)}
+                disabled={!account || isSavingEmail}
+                accessibilityLabel="Daily email reminder"
+              />
+            }
+          />
+          <ListRow
             icon="alarm-outline"
-            title="Daily check-in reminder"
+            title="Phone reminder"
             subtitle="Every day at 8:00 PM"
             trailing={
               <Toggle
                 value={reminders.dailyCheckIn}
                 onValueChange={(on) => void toggleReminder('dailyCheckIn', on)}
                 disabled={!remindersSupported}
-                accessibilityLabel="Daily check-in reminder"
+                accessibilityLabel="Phone reminder"
               />
             }
           />
