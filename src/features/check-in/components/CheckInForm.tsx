@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText, Button, Card, Divider } from '@/components/ui';
+import { haptics } from '@/device/haptics';
 import { api, ApiError } from '@/services';
 import { MAX_FONT_SCALE, useStyles, useTheme, type Theme } from '@/theme';
 import type { CheckIn, Rating } from '@/types/models';
@@ -41,6 +42,7 @@ export function CheckInForm({ onSaved }: CheckInFormProps) {
     setError(undefined);
     try {
       const checkIn = await api.createCheckIn({ mood, energy, focus, note: note.trim() || undefined });
+      haptics.success();
       onSaved(checkIn);
     } catch (caught) {
       setError(

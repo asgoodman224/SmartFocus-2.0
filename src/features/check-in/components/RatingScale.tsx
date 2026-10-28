@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Touchable } from '@/components/ui';
+import { haptics } from '@/device/haptics';
 import { useStyles, type Theme } from '@/theme';
 import type { Rating } from '@/types/models';
 
@@ -36,7 +37,10 @@ export function RatingScale({ label, lowLabel, highLabel, value, onChange }: Rat
           return (
             <Touchable
               key={rating}
-              onPress={() => onChange(rating)}
+              onPress={() => {
+                if (rating !== value) haptics.selection();
+                onChange(rating);
+              }}
               accessibilityRole="radio"
               accessibilityState={{ checked: selected }}
               accessibilityLabel={`${label} ${rating} of 5${endpoint}`}
