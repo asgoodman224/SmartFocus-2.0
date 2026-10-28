@@ -1,14 +1,17 @@
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { InsightCard } from '@/components/data';
 import { AsyncContent, Card, ListRow, Screen, ScreenHeader, Section } from '@/components/ui';
+import { onDeviceDataSynced } from '@/device/deviceSync';
 import { useAsync } from '@/hooks/useAsync';
 import { useRevalidateOnFocus } from '@/hooks/useRevalidateOnFocus';
 import { api } from '@/services';
 import { useStyles, type Theme } from '@/theme';
 import { formatLongDate, getGreeting } from '@/utils/format';
 
+import { StepsCard } from './components/StepsCard';
 import { TodaySummaryCard } from './components/TodaySummaryCard';
 import { WeeklyScreenTimeCard } from './components/WeeklyScreenTimeCard';
 
@@ -22,6 +25,8 @@ export default function HomeScreen() {
 
   // Hides the check-in prompt after the user checks in on the Check-In tab.
   useRevalidateOnFocus(summary.revalidate);
+  // New steps arrive whenever the phone syncs.
+  useEffect(() => onDeviceDataSynced(summary.revalidate), [summary.revalidate]);
 
   const refreshAll = () => {
     summary.refresh();
@@ -38,6 +43,7 @@ export default function HomeScreen() {
           {(data) => (
             <View style={styles.stack}>
               <TodaySummaryCard summary={data} />
+              <StepsCard steps={data.steps} onEnable={() => router.navigate('/settings')} />
               {!data.hasCheckedInToday && (
                 <Card padding="none">
                   <ListRow
