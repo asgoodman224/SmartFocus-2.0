@@ -9,7 +9,7 @@ This repository currently contains the **mobile frontend** (iOS and Android), bu
 Requirements: Node.js 20+ and the [Expo Go](https://expo.dev/go) app on your phone (or an iOS Simulator / Android Emulator).
 
 1. Start the API (from a checkout of the `backend` branch): `cd backend && npm install && cp .env.example .env && npm start`. It runs on port 3000.
-2. Point the app at it: `cp .env.example .env` here and set `EXPO_PUBLIC_API_URL` to `http://<your-computer-LAN-IP>:3000` (run `ipconfig` / `ifconfig`; `localhost` only works for web).
+2. Nothing to configure: in development the app calls port 3000 on the computer running Expo, so it follows your IP when you change networks. To use another server, set `EXPO_PUBLIC_API_URL` in `.env` (see `.env.example`).
 3. Start the app:
 
 ```sh
@@ -40,7 +40,8 @@ src/
 │   ├── ui/         Design-system building blocks (AppText, Button, Card, ListRow, ...)
 │   └── data/       Data display (MetricTile, BarChart, CategoryBreakdown, InsightCard)
 ├── theme/          Design tokens (colors, typography, spacing) and ThemeProvider
-├── auth/           AuthProvider: sign-in state, token kept in SecureStore
+├── auth/           AuthProvider (sign-in, token in SecureStore), AppLockProvider (Face ID)
+├── device/         Phone APIs: steps, reminders, haptics, Face ID, export, sync to the API
 ├── services/       API layer: the only code that talks to the backend
 ├── hooks/          useAsync (loading / error / refresh) and focus helpers
 ├── types/          Domain models, mirroring the future Pydantic schemas
@@ -91,3 +92,18 @@ const createStyles = (theme: Theme) =>
 All data flows through `src/services/smartfocusApi.ts`, which returns the types in `src/types/models.ts`. Requests carry `Authorization: Bearer <token>` from the signed-in session; a 401 signs the user out and returns them to the sign-in screen.
 
 `EXPO_PUBLIC_API_URL` in `.env` sets the server. Restart `npx expo start` after changing it.
+
+## iPhone features
+
+All of these work in Expo Go except where noted. Code lives in `src/device/`.
+
+| Feature | iOS API | Where |
+| --- | --- | --- |
+| Step counts (last 7 days, uploaded at launch and on every return to the app) | Core Motion via `expo-sensors` Pedometer | Home, Settings → Data sources |
+| Daily check-in reminder (8 PM) and weekly summary (Sunday 9 AM); tapping opens the right tab | Local notifications via `expo-notifications` | Settings → Notifications |
+| App lock on open and on return from background | Face ID / Touch ID via `expo-local-authentication` (Expo Go uses the passcode; Face ID needs a development build) | Settings → Privacy |
+| Export data as JSON to Files, AirDrop, Mail… | Share sheet via `expo-sharing` + `expo-file-system` | Settings → Privacy |
+| Haptic feedback on rating and saving a check-in | Taptic Engine via `expo-haptics` | Check-In |
+| Secure session token | Keychain via `expo-secure-store` | Sign-in |
+
+**Not possible on iPhone:** other apps' screen time, pickups and notification counts. iOS has no API that lets an app read these and send them to a server; the app reports these sources as "Unavailable". Apple's Screen Time API (FamilyControls / DeviceActivity) can only *display* usage inside a sandboxed extension, needs Apple's Family Controls entitlement and a development build, and is not wired up.
