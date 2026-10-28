@@ -27,7 +27,21 @@
       "expo-router",
       "expo-status-bar",
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      "expo-sharing",
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "SmartFocus counts your steps to compare how active you are with your mood and focus."
+        }
+      ],
+      "expo-notifications",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "SmartFocus uses Face ID to keep your data private."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
