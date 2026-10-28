@@ -6,6 +6,7 @@ import { InsightCard } from '@/components/data';
 import { AsyncContent, Card, EmptyState, ListRow, Screen, ScreenHeader, Section } from '@/components/ui';
 import { onDeviceDataSynced } from '@/device/deviceSync';
 import { insightsPlaceholder, usePollWhileGenerating } from '@/features/insights/insightStatus';
+import { SupportCard } from '@/features/insights/SupportCard';
 import { useAsync } from '@/hooks/useAsync';
 import { useRevalidateOnFocus } from '@/hooks/useRevalidateOnFocus';
 import { api } from '@/services';
@@ -78,10 +79,13 @@ export default function HomeScreen() {
         <AsyncContent state={insights}>
           {(report) => {
             const placeholder = insightsPlaceholder(report);
-            return placeholder ? (
-              <EmptyState {...placeholder} compact />
-            ) : (
-              <InsightCard insight={report.insights[0]} />
+            // Wellbeing tips are the most useful one to surface on Home.
+            const featured = report.insights.find((i) => i.kind === 'wellbeing') ?? report.insights[0];
+            return (
+              <View style={styles.stack}>
+                {report.showSupportResources && <SupportCard />}
+                {placeholder ? <EmptyState {...placeholder} compact /> : <InsightCard insight={featured} />}
+              </View>
             );
           }}
         </AsyncContent>

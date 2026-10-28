@@ -74,7 +74,7 @@ export interface ActivityReport {
   topApps: AppUsage[];
 }
 
-export type InsightKind = 'pattern' | 'correlation' | 'milestone' | 'suggestion';
+export type InsightKind = 'wellbeing' | 'pattern' | 'correlation' | 'milestone' | 'suggestion';
 
 export interface Insight {
   id: string;
@@ -112,6 +112,8 @@ export interface InsightsReport {
   /** Written by AI from the user's own data; every number comes from computed facts. */
   insights: Insight[];
   insightsStatus: InsightsStatus;
+  /** True after several low-mood check-ins this week: show where to find support. */
+  showSupportResources: boolean;
 }
 
 export type Rating = 1 | 2 | 3 | 4 | 5;

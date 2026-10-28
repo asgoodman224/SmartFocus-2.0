@@ -20,6 +20,7 @@ import { useStyles, type Theme } from '@/theme';
 import type { InsightsReport, TimeRange } from '@/types/models';
 
 import { insightsPlaceholder, usePollWhileGenerating } from './insightStatus';
+import { SupportCard } from './SupportCard';
 
 type InsightsRange = Extract<TimeRange, 'week' | 'month'>;
 
@@ -94,6 +95,12 @@ function InsightsReportView({ report }: { report: InsightsReport }) {
           />
         </Card>
       </Section>
+
+      {report.showSupportResources && (
+        <Section>
+          <SupportCard />
+        </Section>
+      )}
 
       <Section title="What we noticed">
         {placeholder ? (

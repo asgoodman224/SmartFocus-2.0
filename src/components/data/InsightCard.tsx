@@ -9,6 +9,7 @@ import type { Insight, InsightKind } from '@/types/models';
 import { formatRelativeDay } from '@/utils/format';
 
 const KIND_META: Record<InsightKind, { label: string; icon: IconName }> = {
+  wellbeing: { label: 'Wellbeing', icon: 'heart-outline' },
   pattern: { label: 'Pattern', icon: 'analytics-outline' },
   correlation: { label: 'Connection', icon: 'git-compare-outline' },
   milestone: { label: 'Milestone', icon: 'flag-outline' },
