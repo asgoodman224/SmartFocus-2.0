@@ -1,10 +1,7 @@
 /**
  * Domain models shared across the app.
  *
- * These mirror the response schemas the FastAPI backend will expose as
- * Pydantic models. Field names are camelCase; on the backend, configure
- * Pydantic with `alias_generator=to_camel` (and `populate_by_name=True`) so
- * the JSON matches these types without any mapping code in the app.
+ * These mirror the response shapes the SmartFocus API (Express) returns.
  *
  * Dates are ISO 8601 strings: `YYYY-MM-DD` for dates, full timestamps for
  * date-times.
@@ -121,4 +118,24 @@ export interface DataSource {
   label: string;
   description: string;
   status: DataSourceStatus;
+}
+
+/** GET /v1/me */
+export interface Account {
+  id: string;
+  email: string;
+  /** IANA time zone, e.g. "America/New_York". Reports use the user's local days. */
+  timezone: string;
+}
+
+/** POST /v1/auth/sign-in and /v1/auth/sign-up request body. */
+export interface Credentials {
+  email: string;
+  password: string;
+  timezone: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  account: Account;
 }
