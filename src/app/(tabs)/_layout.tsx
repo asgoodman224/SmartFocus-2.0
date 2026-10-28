@@ -1,6 +1,10 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter, type Href } from 'expo-router';
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui';
+import { syncDeviceData } from '@/device/deviceSync';
+import { onReminderOpened } from '@/device/reminders';
 import { useTheme } from '@/theme';
 
 /**
@@ -17,6 +21,21 @@ const TABS: { name: string; title: string; icon: IconName; selectedIcon: IconNam
 
 export default function TabLayout() {
   const { colors } = useTheme();
+  const router = useRouter();
+
+  // Report what this phone can share and upload recent steps, at launch and
+  // whenever the app comes back to the foreground.
+  useEffect(() => {
+    const sync = () => void syncDeviceData().catch(() => {});
+    sync();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') sync();
+    });
+    return () => subscription.remove();
+  }, []);
+
+  // Tapping a reminder opens the screen it points to.
+  useEffect(() => onReminderOpened((url) => router.navigate(url as Href)), [router]);
 
   return (
     <Tabs
