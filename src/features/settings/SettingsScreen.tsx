@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
-import { useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Linking, Platform } from 'react-native';
 
 import {
   AsyncContent,
@@ -15,7 +15,18 @@ import {
   type IconName,
   type SegmentOption,
 } from '@/components/ui';
+import { useAppLock } from '@/auth/AppLockProvider';
 import { useAuth } from '@/auth/AuthProvider';
+import { onDeviceDataSynced, syncDeviceData } from '@/device/deviceSync';
+import { exportMyData, exportSupported } from '@/device/exportData';
+import { requestMotionAccess } from '@/device/motion';
+import {
+  getReminderState,
+  remindersSupported,
+  setReminder,
+  type ReminderId,
+  type ReminderState,
+} from '@/device/reminders';
 import { useAsync } from '@/hooks/useAsync';
 import { api } from '@/services';
 import { API_BASE_URL } from '@/services/config';
@@ -40,9 +51,30 @@ const STATUS_TAGS: Record<DataSourceStatus, { label: string; tone: Tone }> = {
   unavailable: { label: 'Unavailable', tone: 'neutral' },
 };
 
-// TODO: replace these alerts with real flows once the backend supports them.
+// TODO: replace this alert once the API can delete an account's data.
 function showNotAvailableYet(feature: string) {
-  Alert.alert(feature, 'This will be available once SmartFocus is connected to its server.');
+  Alert.alert(feature, 'This is not available yet.');
+}
+
+/** For permissions iOS won't ask about again: only the Settings app can change them. */
+function showOpenSettings(title: string, message: string) {
+  Alert.alert(title, message, [
+    { text: 'Not now', style: 'cancel' },
+    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+  ]);
+}
+
+async function connectMotion(onConnected: () => void) {
+  const { status, canAskAgain } = await requestMotionAccess();
+  if (status === 'connected') {
+    await syncDeviceData().catch(() => {});
+    onConnected();
+  } else if (status === 'notConnected' && !canAskAgain) {
+    showOpenSettings(
+      'Allow Motion & Fitness',
+      'To count your steps, turn on Motion & Fitness for Expo Go / SmartFocus in Settings.',
+    );
+  }
 }
 
 function confirmDeleteData() {
@@ -68,11 +100,39 @@ function confirmSignOut(signOut: () => Promise<void>) {
 export default function SettingsScreen() {
   const { preference, setPreference } = useThemePreference();
   const { account, signOut } = useAuth();
+  const appLock = useAppLock();
   const dataSources = useAsync(() => api.getDataSources());
+  const { revalidate: revalidateSources } = dataSources;
+  const [reminders, setReminders] = useState<ReminderState>({ dailyCheckIn: false, weeklySummary: false });
+  const [isExporting, setIsExporting] = useState(false);
 
-  // Local only for now; these will be saved to the user's profile via the API.
-  const [dailyReminder, setDailyReminder] = useState(true);
-  const [weeklySummary, setWeeklySummary] = useState(false);
+  // Statuses change when the phone syncs (e.g. after allowing Motion & Fitness).
+  useEffect(() => onDeviceDataSynced(revalidateSources), [revalidateSources]);
+
+  useEffect(() => {
+    if (remindersSupported) void getReminderState().then(setReminders).catch(() => {});
+  }, []);
+
+  async function toggleReminder(id: ReminderId, enabled: boolean) {
+    setReminders((current) => ({ ...current, [id]: enabled }));
+    const result = await setReminder(id, enabled).catch(() => 'failed' as const);
+    if (result === 'enabled' || result === 'disabled') return;
+    setReminders((current) => ({ ...current, [id]: !enabled }));
+    if (result === 'denied') {
+      showOpenSettings('Allow notifications', 'To get reminders, turn on notifications for SmartFocus in Settings.');
+    }
+  }
+
+  async function handleExport() {
+    setIsExporting(true);
+    try {
+      await exportMyData();
+    } catch (caught) {
+      Alert.alert('Export failed', caught instanceof Error ? caught.message : 'Please try again.');
+    } finally {
+      setIsExporting(false);
+    }
+  }
 
   return (
     <Screen onRefresh={dataSources.refresh} refreshing={dataSources.isRefreshing}>
@@ -99,7 +159,14 @@ export default function SettingsScreen() {
         />
       </Section>
 
-      <Section title="Data sources" description="SmartFocus only reads the signals you turn on.">
+      <Section
+        title="Data sources"
+        description={
+          Platform.OS === 'ios'
+            ? "SmartFocus only reads the signals you turn on. iPhone doesn't let apps see other apps' usage or notifications."
+            : 'SmartFocus only reads the signals you turn on.'
+        }
+      >
         <AsyncContent state={dataSources}>
           {(sources) => (
             <ListGroup>
@@ -110,6 +177,12 @@ export default function SettingsScreen() {
                   title={source.label}
                   subtitle={source.description}
                   trailing={<Tag {...STATUS_TAGS[source.status]} />}
+                  onPress={
+                    source.id === 'motion' && source.status === 'notConnected' && Platform.OS === 'ios'
+                      ? () => void connectMotion(revalidateSources)
+                      : undefined
+                  }
+                  showChevron={source.id === 'motion' && source.status === 'notConnected' && Platform.OS === 'ios'}
                 />
               ))}
             </ListGroup>
@@ -125,8 +198,9 @@ export default function SettingsScreen() {
             subtitle="Every day at 8:00 PM"
             trailing={
               <Toggle
-                value={dailyReminder}
-                onValueChange={setDailyReminder}
+                value={reminders.dailyCheckIn}
+                onValueChange={(on) => void toggleReminder('dailyCheckIn', on)}
+                disabled={!remindersSupported}
                 accessibilityLabel="Daily check-in reminder"
               />
             }
@@ -134,9 +208,14 @@ export default function SettingsScreen() {
           <ListRow
             icon="calendar-outline"
             title="Weekly summary"
-            subtitle="Sunday mornings"
+            subtitle="Sundays at 9:00 AM"
             trailing={
-              <Toggle value={weeklySummary} onValueChange={setWeeklySummary} accessibilityLabel="Weekly summary" />
+              <Toggle
+                value={reminders.weeklySummary}
+                onValueChange={(on) => void toggleReminder('weeklySummary', on)}
+                disabled={!remindersSupported}
+                accessibilityLabel="Weekly summary"
+              />
             }
           />
         </ListGroup>
@@ -144,11 +223,31 @@ export default function SettingsScreen() {
 
       <Section title="Privacy">
         <ListGroup>
+          {appLock.support && (
+            <ListRow
+              icon="finger-print-outline"
+              title={`Require ${appLock.support.label}`}
+              subtitle={
+                appLock.support.available
+                  ? 'When opening SmartFocus'
+                  : `Set up ${appLock.support.label} or a passcode in Settings first`
+              }
+              trailing={
+                <Toggle
+                  value={appLock.enabled}
+                  onValueChange={(on) => void appLock.setEnabled(on)}
+                  disabled={!appLock.support.available}
+                  accessibilityLabel={`Require ${appLock.support.label}`}
+                />
+              }
+            />
+          )}
           <ListRow
             icon="download-outline"
-            title="Export my data"
-            showChevron
-            onPress={() => showNotAvailableYet('Export data')}
+            title={isExporting ? 'Preparing export…' : 'Export my data'}
+            subtitle={exportSupported ? undefined : 'Available in the iPhone and Android app'}
+            showChevron={exportSupported}
+            onPress={exportSupported && !isExporting ? () => void handleExport() : undefined}
           />
           <ListRow icon="trash-outline" title="Delete my data" destructive onPress={confirmDeleteData} />
         </ListGroup>
