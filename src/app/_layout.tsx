@@ -4,15 +4,22 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppLockProvider, useAppLock } from '@/auth/AppLockProvider';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
+import { configureNotificationPresentation } from '@/device/reminders';
+import { LockScreen } from '@/features/lock/LockScreen';
 import { ThemeProvider, useTheme } from '@/theme';
+
+configureNotificationPresentation();
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
-          <RootNavigator />
+          <AppLockProvider>
+            <RootNavigator />
+          </AppLockProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
@@ -22,6 +29,7 @@ export default function RootLayout() {
 function RootNavigator() {
   const { scheme, colors } = useTheme();
   const { status } = useAuth();
+  const { locked } = useAppLock();
 
   // Feeds our palette to the navigator so its backgrounds (and screen
   // transitions) match the app instead of flashing white in dark mode.
@@ -59,6 +67,7 @@ function RootNavigator() {
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
       </Stack>
+      {isSignedIn && locked && <LockScreen />}
     </NavigationThemeProvider>
   );
 }
