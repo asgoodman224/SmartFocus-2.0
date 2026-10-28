@@ -1,12 +1,21 @@
+import Constants from 'expo-constants';
+
 /**
  * API configuration.
  *
- * The URL comes from `.env` using Expo's EXPO_PUBLIC_ prefix, e.g.
+ * In development the API is assumed to run on the same computer as the Expo
+ * dev server, on port 3000, so the app follows your computer's current IP
+ * address automatically. Set EXPO_PUBLIC_API_URL in `.env` to use another
+ * server, e.g.
  *
- *   EXPO_PUBLIC_API_URL=http://192.168.1.20:3000
- *
- * On a physical phone, `localhost` is the phone itself. Use your computer's
- * LAN IP address to reach the API running on your machine.
+ *   EXPO_PUBLIC_API_URL=https://api.smartfocus.app
  */
 
-export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+/** The dev server's host as the phone sees it, e.g. "192.168.1.20". */
+function devServerHost(): string | undefined {
+  return Constants.expoConfig?.hostUri?.split(':')[0];
+}
+
+export const API_BASE_URL = (
+  process.env.EXPO_PUBLIC_API_URL || `http://${devServerHost() ?? 'localhost'}:3000`
+).replace(/\/+$/, '');

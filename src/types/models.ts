@@ -25,12 +25,21 @@ export interface DailySummary {
   pickupsChangePct: number;
   notifications: number;
   longestFocusMinutes: number;
+  /** Steps counted by the phone today, or null if it hasn't reported any. */
+  steps: number | null;
   hasCheckedInToday: boolean;
 }
 
 export interface DailyUsagePoint {
   date: string;
   screenTimeMinutes: number;
+}
+
+/** GET /v1/motion/daily?days= */
+export interface DailyStepsPoint {
+  date: string;
+  /** Null for days the phone didn't report. */
+  steps: number | null;
 }
 
 export interface CategoryUsage {
@@ -113,8 +122,10 @@ export type CheckInCreate = Omit<CheckIn, 'id' | 'createdAt'>;
 export type DataSourceStatus = 'connected' | 'notConnected' | 'unavailable';
 
 /** GET /v1/data-sources: which phone signals the user has granted. */
+export type DataSourceId = 'appUsage' | 'notifications' | 'motion';
+
 export interface DataSource {
-  id: 'appUsage' | 'notifications' | 'motion';
+  id: DataSourceId;
   label: string;
   description: string;
   status: DataSourceStatus;

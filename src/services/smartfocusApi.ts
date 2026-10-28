@@ -5,9 +5,12 @@ import type {
   CheckIn,
   CheckInCreate,
   Credentials,
+  DailyStepsPoint,
   DailySummary,
   DailyUsagePoint,
   DataSource,
+  DataSourceId,
+  DataSourceStatus,
   InsightsReport,
   TimeRange,
 } from '@/types/models';
@@ -45,6 +48,15 @@ export function getWeeklyScreenTime(): Promise<DailyUsagePoint[]> {
   return request('/v1/usage/daily?days=7');
 }
 
+export function getDailySteps(days = 7): Promise<DailyStepsPoint[]> {
+  return request(`/v1/motion/daily?days=${days}`);
+}
+
+/** Uploads one local day's step count (`date` is YYYY-MM-DD). Replaces any earlier upload. */
+export function uploadStepsDay(date: string, steps: number): Promise<void> {
+  return request(`/v1/motion/days/${date}`, { method: 'PUT', body: JSON.stringify({ steps }) });
+}
+
 export function getActivityReport(range: TimeRange): Promise<ActivityReport> {
   return request(`/v1/activity?range=${range}`);
 }
@@ -63,4 +75,9 @@ export function createCheckIn(payload: CheckInCreate): Promise<CheckIn> {
 
 export function getDataSources(): Promise<DataSource[]> {
   return request('/v1/data-sources');
+}
+
+/** Reports whether this phone can provide a signal and the user has allowed it. */
+export function setDataSourceStatus(id: DataSourceId, status: DataSourceStatus): Promise<DataSource> {
+  return request(`/v1/data-sources/${id}`, { method: 'PUT', body: JSON.stringify({ status }) });
 }
