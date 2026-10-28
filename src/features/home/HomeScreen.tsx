@@ -3,8 +3,9 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { InsightCard } from '@/components/data';
-import { AsyncContent, Card, ListRow, Screen, ScreenHeader, Section } from '@/components/ui';
+import { AsyncContent, Card, EmptyState, ListRow, Screen, ScreenHeader, Section } from '@/components/ui';
 import { onDeviceDataSynced } from '@/device/deviceSync';
+import { insightsPlaceholder, usePollWhileGenerating } from '@/features/insights/insightStatus';
 import { useAsync } from '@/hooks/useAsync';
 import { useRevalidateOnFocus } from '@/hooks/useRevalidateOnFocus';
 import { api } from '@/services';
@@ -22,6 +23,7 @@ export default function HomeScreen() {
   const summary = useAsync(() => api.getDailySummary());
   const weekly = useAsync(() => api.getWeeklyScreenTime());
   const insights = useAsync(() => api.getInsightsReport('week'));
+  usePollWhileGenerating(insights.data, insights.revalidate);
 
   // Hides the check-in prompt after the user checks in on the Check-In tab.
   useRevalidateOnFocus(summary.revalidate);
@@ -73,16 +75,15 @@ export default function HomeScreen() {
         title="Latest insight"
         action={{ label: 'All insights', onPress: () => router.navigate('/insights') }}
       >
-        <AsyncContent
-          state={insights}
-          isEmpty={(report) => report.insights.length === 0}
-          emptyState={{
-            icon: 'bulb-outline',
-            title: 'No insights yet',
-            message: 'Insights appear after a few days of phone data and check-ins.',
+        <AsyncContent state={insights}>
+          {(report) => {
+            const placeholder = insightsPlaceholder(report);
+            return placeholder ? (
+              <EmptyState {...placeholder} compact />
+            ) : (
+              <InsightCard insight={report.insights[0]} />
+            );
           }}
-        >
-          {(report) => <InsightCard insight={report.insights[0]} />}
         </AsyncContent>
       </Section>
     </Screen>

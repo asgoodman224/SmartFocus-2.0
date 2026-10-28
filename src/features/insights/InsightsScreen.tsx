@@ -19,6 +19,8 @@ import { api } from '@/services';
 import { useStyles, type Theme } from '@/theme';
 import type { InsightsReport, TimeRange } from '@/types/models';
 
+import { insightsPlaceholder, usePollWhileGenerating } from './insightStatus';
+
 type InsightsRange = Extract<TimeRange, 'week' | 'month'>;
 
 const RANGE_OPTIONS: SegmentOption<InsightsRange>[] = [
@@ -30,6 +32,7 @@ export default function InsightsScreen() {
   const styles = useStyles(createStyles);
   const [range, setRange] = useState<InsightsRange>('week');
   const report = useAsync(() => api.getInsightsReport(range), [range]);
+  usePollWhileGenerating(report.data, report.revalidate);
 
   return (
     <Screen onRefresh={report.refresh} refreshing={report.isRefreshing}>
@@ -51,6 +54,7 @@ function InsightsReportView({ report }: { report: InsightsReport }) {
   const isWeek = report.range === 'week';
   const latest = report.focusTrend[report.focusTrend.length - 1];
   const chartTitle = isWeek ? 'Focus score by day' : 'Focus score by week';
+  const placeholder = insightsPlaceholder(report);
 
   return (
     <>
@@ -92,13 +96,8 @@ function InsightsReportView({ report }: { report: InsightsReport }) {
       </Section>
 
       <Section title="What we noticed">
-        {report.insights.length === 0 ? (
-          <EmptyState
-            icon="bulb-outline"
-            title="No insights yet"
-            message="Insights appear after a few days of phone data and check-ins."
-            compact
-          />
+        {placeholder ? (
+          <EmptyState {...placeholder} compact />
         ) : (
           <View style={styles.list}>
             {report.insights.map((insight) => (
@@ -109,7 +108,7 @@ function InsightsReportView({ report }: { report: InsightsReport }) {
       </Section>
 
       <AppText variant="footnote" tone="tertiary" align="center" style={styles.disclaimer}>
-        Insights describe patterns in your own data. They are not medical advice.
+        Insights are written by AI from your own data. They describe patterns, not causes, and are not medical advice.
       </AppText>
     </>
   );

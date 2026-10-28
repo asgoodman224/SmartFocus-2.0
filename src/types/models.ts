@@ -93,6 +93,13 @@ export interface ScorePoint {
   value: number;
 }
 
+/**
+ * Whether the AI-written insights are ready: `generating` while the API is
+ * still writing them (check back shortly), `notEnoughData` with under 3 days
+ * of data, `unavailable` when the AI service can't be reached.
+ */
+export type InsightsStatus = 'ready' | 'generating' | 'notEnoughData' | 'unavailable';
+
 /** GET /v1/insights?range= */
 export interface InsightsReport {
   range: TimeRange;
@@ -102,7 +109,9 @@ export interface InsightsReport {
   averageMood: number | null;
   checkInCount: number;
   focusTrend: ScorePoint[];
+  /** Written by AI from the user's own data; every number comes from computed facts. */
   insights: Insight[];
+  insightsStatus: InsightsStatus;
 }
 
 export type Rating = 1 | 2 | 3 | 4 | 5;
