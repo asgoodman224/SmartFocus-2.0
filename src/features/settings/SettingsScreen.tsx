@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 import {
   AsyncContent,
@@ -15,9 +15,10 @@ import {
   type IconName,
   type SegmentOption,
 } from '@/components/ui';
+import { useAuth } from '@/auth/AuthProvider';
 import { useAsync } from '@/hooks/useAsync';
 import { api } from '@/services';
-import { USE_MOCK_DATA } from '@/services/config';
+import { API_BASE_URL } from '@/services/config';
 import { useThemePreference, type ThemePreference, type Tone } from '@/theme';
 import type { DataSource, DataSourceStatus } from '@/types/models';
 
@@ -55,8 +56,18 @@ function confirmDeleteData() {
   );
 }
 
+function confirmSignOut(signOut: () => Promise<void>) {
+  // Alert has no buttons on web, so sign out directly there.
+  if (Platform.OS === 'web') return void signOut();
+  Alert.alert('Sign out?', undefined, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+  ]);
+}
+
 export default function SettingsScreen() {
   const { preference, setPreference } = useThemePreference();
+  const { account, signOut } = useAuth();
   const dataSources = useAsync(() => api.getDataSources());
 
   // Local only for now; these will be saved to the user's profile via the API.
@@ -66,6 +77,18 @@ export default function SettingsScreen() {
   return (
     <Screen onRefresh={dataSources.refresh} refreshing={dataSources.isRefreshing}>
       <ScreenHeader title="Settings" />
+
+      <Section title="Account">
+        <ListGroup>
+          <ListRow icon="person-circle-outline" title={account?.email ?? 'Signed in'} subtitle={account?.timezone} />
+          <ListRow
+            icon="log-out-outline"
+            title="Sign out"
+            destructive
+            onPress={() => confirmSignOut(signOut)}
+          />
+        </ListGroup>
+      </Section>
 
       <Section title="Appearance">
         <SegmentedControl
@@ -134,7 +157,7 @@ export default function SettingsScreen() {
       <Section title="About">
         <ListGroup inset="text">
           <ListRow title="Version" value={Constants.expoConfig?.version ?? '–'} />
-          <ListRow title="Data" value={USE_MOCK_DATA ? 'Sample data' : 'Live'} />
+          <ListRow title="Server" value={API_BASE_URL.replace(/^https?:\/\//, '')} />
         </ListGroup>
       </Section>
     </Screen>
