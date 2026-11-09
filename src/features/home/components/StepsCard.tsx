@@ -1,19 +1,25 @@
 import { Platform } from 'react-native';
 
 import { Card, ListRow } from '@/components/ui';
-import { formatNumber } from '@/utils/format';
+import { formatDuration, formatNumber } from '@/utils/format';
 
 export interface StepsCardProps {
   steps: number | null;
+  sleepMinutes: number | null;
   onEnable: () => void;
 }
 
 /** Today's steps from the iPhone, or a prompt to turn step counting on. */
-export function StepsCard({ steps, onEnable }: StepsCardProps) {
-  if (steps !== null) {
+export function StepsCard({ steps, sleepMinutes, onEnable }: StepsCardProps) {
+  if (steps !== null || sleepMinutes !== null) {
     return (
       <Card padding="none">
-        <ListRow icon="walk-outline" iconTone="success" title="Steps today" value={formatNumber(steps)} />
+        {steps !== null && (
+          <ListRow icon="walk-outline" iconTone="success" title="Steps today" value={formatNumber(steps)} />
+        )}
+        {sleepMinutes !== null && (
+          <ListRow icon="moon-outline" iconTone="accent" title="Sleep last night" value={formatDuration(sleepMinutes)} />
+        )}
       </Card>
     );
   }

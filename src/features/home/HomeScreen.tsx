@@ -46,7 +46,7 @@ export default function HomeScreen() {
           {(data) => (
             <View style={styles.stack}>
               <TodaySummaryCard summary={data} />
-              <StepsCard steps={data.steps} onEnable={() => router.navigate('/settings')} />
+              <StepsCard steps={data.steps} sleepMinutes={data.sleepMinutes} onEnable={() => router.navigate('/settings')} />
               {!data.hasCheckedInToday && (
                 <Card padding="none">
                   <ListRow

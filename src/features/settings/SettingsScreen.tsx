@@ -19,6 +19,8 @@ import { useAppLock } from '@/auth/AppLockProvider';
 import { useAuth } from '@/auth/AuthProvider';
 import { onDeviceDataSynced, syncDeviceData } from '@/device/deviceSync';
 import { exportMyData, exportSupported } from '@/device/exportData';
+import { connectHealth } from '@/device/healthConnection';
+import { healthKitSupported } from '@/device/healthkit';
 import { requestMotionAccess } from '@/device/motion';
 import {
   getReminderState,
@@ -43,6 +45,7 @@ const DATA_SOURCE_ICONS: Record<DataSource['id'], IconName> = {
   appUsage: 'phone-portrait-outline',
   notifications: 'notifications-outline',
   motion: 'walk-outline',
+  sleep: 'moon-outline',
 };
 
 const STATUS_TAGS: Record<DataSourceStatus, { label: string; tone: Tone }> = {
@@ -62,6 +65,22 @@ function showOpenSettings(title: string, message: string) {
     { text: 'Not now', style: 'cancel' },
     { text: 'Open Settings', onPress: () => void Linking.openSettings() },
   ]);
+}
+
+/** Apple Health covers steps and sleep; it needs the SmartFocus build, not Expo Go. */
+async function connectAppleHealth(onConnected: () => void) {
+  if (!(await connectHealth())) {
+    Alert.alert('Apple Health unavailable', "This iPhone doesn't have Apple Health data available.");
+    return;
+  }
+  await syncDeviceData().catch(() => {});
+  onConnected();
+}
+
+function canConnect(source: DataSource): boolean {
+  if (Platform.OS !== 'ios' || source.status === 'connected') return false;
+  if (source.id === 'sleep') return healthKitSupported;
+  return source.id === 'motion' && (healthKitSupported || source.status === 'notConnected');
 }
 
 async function connectMotion(onConnected: () => void) {
@@ -190,11 +209,14 @@ export default function SettingsScreen() {
                   subtitle={source.description}
                   trailing={<Tag {...STATUS_TAGS[source.status]} />}
                   onPress={
-                    source.id === 'motion' && source.status === 'notConnected' && Platform.OS === 'ios'
-                      ? () => void connectMotion(revalidateSources)
+                    canConnect(source)
+                      ? () =>
+                          void (healthKitSupported
+                            ? connectAppleHealth(revalidateSources)
+                            : connectMotion(revalidateSources))
                       : undefined
                   }
-                  showChevron={source.id === 'motion' && source.status === 'notConnected' && Platform.OS === 'ios'}
+                  showChevron={canConnect(source)}
                 />
               ))}
             </ListGroup>
