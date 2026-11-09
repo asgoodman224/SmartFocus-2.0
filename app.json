@@ -8,7 +8,8 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.asgoodman224.smartfocus"
     },
     "android": {
       "adaptiveIcon": {
@@ -40,6 +41,14 @@
         "expo-local-authentication",
         {
           "faceIDPermission": "SmartFocus uses Face ID to keep your data private."
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "SmartFocus reads your steps and sleep to show how activity and rest relate to your mood and focus.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
         }
       ]
     ],
