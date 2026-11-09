@@ -62,6 +62,14 @@ function RootNavigator() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Protected guard={isSignedIn}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="screen-time-import"
+            options={{ headerShown: true, title: 'Import Screen Time', presentation: 'modal' }}
+          />
+          <Stack.Screen
+            name="shortcuts-setup"
+            options={{ headerShown: true, title: 'Track apps with Shortcuts', presentation: 'modal' }}
+          />
         </Stack.Protected>
         <Stack.Protected guard={!isSignedIn}>
           <Stack.Screen name="sign-in" />

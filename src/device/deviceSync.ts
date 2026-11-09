@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-
 import { api } from '@/services';
 import type { DataSourceId, DataSourceStatus } from '@/types/models';
 
@@ -30,12 +28,9 @@ export function onDeviceDataSynced(listener: Listener): () => void {
 
 async function run() {
   const motion = await getMotionStatus();
+  // App usage and notifications come from Screen Time imports and Shortcuts,
+  // which the API marks as connected when they arrive.
   const statuses: Partial<Record<DataSourceId, DataSourceStatus>> = { motion };
-  if (Platform.OS === 'ios') {
-    // iOS gives apps no access to other apps' usage, pickups or notifications.
-    statuses.appUsage = 'unavailable';
-    statuses.notifications = 'unavailable';
-  }
   await Promise.all(
     Object.entries(statuses).map(([id, status]) => api.setDataSourceStatus(id as DataSourceId, status)),
   );

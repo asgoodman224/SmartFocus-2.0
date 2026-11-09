@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,6 +9,7 @@ import {
   Card,
   Divider,
   ListGroup,
+  ListRow,
   Screen,
   ScreenHeader,
   Section,
@@ -15,6 +17,7 @@ import {
   type SegmentOption,
 } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
+import { useRevalidateOnFocus } from '@/hooks/useRevalidateOnFocus';
 import { api } from '@/services';
 import { useStyles, type Theme } from '@/theme';
 import type { ActivityReport, TimeRange, UsageBucket } from '@/types/models';
@@ -33,10 +36,33 @@ export default function ActivityScreen() {
   const styles = useStyles(createStyles);
   const [range, setRange] = useState<ActivityRange>('day');
   const report = useAsync(() => api.getActivityReport(range), [range]);
+  const router = useRouter();
+  // Picks up a day imported on the Screen Time screen.
+  useRevalidateOnFocus(report.revalidate);
 
   return (
     <Screen onRefresh={report.refresh} refreshing={report.isRefreshing}>
       <ScreenHeader title="Activity" subtitle="How and when you use your phone." />
+      <Section>
+        <Card padding="none">
+          <ListRow
+            icon="phone-portrait-outline"
+            iconTone="accent"
+            title="Import Screen Time"
+            subtitle="Add a day of real usage from screenshots"
+            showChevron
+            onPress={() => router.push('/screen-time-import')}
+          />
+          <ListRow
+            icon="flash-outline"
+            iconTone="accent"
+            title="Track apps automatically"
+            subtitle="Set up Shortcuts for the apps you choose"
+            showChevron
+            onPress={() => router.push('/shortcuts-setup')}
+          />
+        </Card>
+      </Section>
       <SegmentedControl
         options={RANGE_OPTIONS}
         value={range}
@@ -82,8 +108,11 @@ function ActivityReportView({ report }: { report: ActivityReport }) {
             caption={isDay ? undefined : `${formatDuration(report.totalMinutes)} total`}
           />
           <View style={styles.metrics}>
-            <MetricTile label="Pickups" value={formatNumber(report.pickups)} />
-            <MetricTile label="Notifications" value={formatNumber(report.notifications)} />
+            <MetricTile label="Pickups" value={report.pickups === null ? '–' : formatNumber(report.pickups)} />
+            <MetricTile
+              label="Notifications"
+              value={report.notifications === null ? '–' : formatNumber(report.notifications)}
+            />
           </View>
 
           <Divider style={styles.divider} />
