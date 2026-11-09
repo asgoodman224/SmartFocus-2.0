@@ -168,7 +168,7 @@ export default function ScreenTimeImportScreen() {
           <ActivityIndicator color={colors.primary} />
           <AppText variant="headline">Reading your screenshots…</AppText>
           <AppText variant="callout" tone="secondary" align="center">
-            This usually takes 10–30 seconds.
+            This can take a minute or two. Keep the app open.
           </AppText>
         </View>
       )}
