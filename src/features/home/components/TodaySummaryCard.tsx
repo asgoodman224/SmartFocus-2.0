@@ -16,8 +16,8 @@ export function TodaySummaryCard({ summary }: { summary: DailySummary }) {
       <MetricTile
         size="lg"
         label="Focus score"
-        value={String(summary.focusScore)}
-        unit="/ 100"
+        value={summary.focusScore === null ? '–' : String(summary.focusScore)}
+        unit={summary.focusScore === null ? undefined : '/ 100'}
         trend={
           <TrendLabel
             change={summary.focusScoreChange}
@@ -27,9 +27,11 @@ export function TodaySummaryCard({ summary }: { summary: DailySummary }) {
           />
         }
       />
-      <ProgressBar value={summary.focusScore / 100} style={styles.progress} />
+      <ProgressBar value={(summary.focusScore ?? 0) / 100} style={styles.progress} />
       <AppText variant="footnote" tone="tertiary" style={styles.explainer}>
-        Based on pickups, uninterrupted time and notifications.
+        {summary.focusScore === null
+          ? "Import today's Screen Time on the Activity tab to get a focus score."
+          : 'Based on pickups, uninterrupted time and notifications.'}
       </AppText>
 
       <Divider style={styles.divider} />
@@ -49,16 +51,18 @@ export function TodaySummaryCard({ summary }: { summary: DailySummary }) {
         />
         <MetricTile
           label="Pickups"
-          value={formatNumber(summary.pickups)}
+          value={summary.pickups === null ? '–' : formatNumber(summary.pickups)}
           trend={
             <TrendLabel change={summary.pickupsChangePct} format={formatPercent} higherIsBetter={false} />
           }
         />
         <MetricTile
           label="Phone-free"
-          value={formatDuration(summary.longestFocusMinutes)}
-          valueAccessibilityLabel={formatDurationSpoken(summary.longestFocusMinutes)}
-          caption="longest stretch"
+          value={summary.longestFocusMinutes === null ? '–' : formatDuration(summary.longestFocusMinutes)}
+          valueAccessibilityLabel={
+            summary.longestFocusMinutes === null ? 'not measured' : formatDurationSpoken(summary.longestFocusMinutes)
+          }
+          caption={summary.longestFocusMinutes === null ? 'not measured' : 'longest stretch'}
         />
       </View>
       <AppText variant="caption" tone="tertiary" style={styles.footnote}>

@@ -22,7 +22,7 @@ export function AppUsageRow({ app, maxMinutes }: AppUsageRowProps) {
     <View
       style={styles.row}
       accessible
-      accessibilityLabel={`${app.appName}, ${category.label}, ${formatDurationSpoken(app.minutes)}, opened ${app.opens} times`}
+      accessibilityLabel={`${app.appName}, ${category.label}, ${formatDurationSpoken(app.minutes)}, ${app.opens === null ? '' : `opened ${app.opens} times`}`}
     >
       <IconBadge name={category.icon} color={categoryColor} />
       <View style={styles.body}>
@@ -36,7 +36,8 @@ export function AppUsageRow({ app, maxMinutes }: AppUsageRowProps) {
         </View>
         <ProgressBar value={maxMinutes > 0 ? app.minutes / maxMinutes : 0} color={categoryColor} height={4} />
         <AppText variant="footnote" tone="tertiary">
-          {category.label} · {app.opens} opens
+          {category.label}
+          {app.opens === null ? '' : ` · ${app.opens} opens`}
         </AppText>
       </View>
     </View>

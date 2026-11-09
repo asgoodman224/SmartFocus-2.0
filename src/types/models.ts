@@ -14,17 +14,19 @@ export type TimeRange = 'day' | 'week' | 'month';
 /** GET /v1/summary/today */
 export interface DailySummary {
   date: string;
-  /** 0–100, derived from pickups, session length and notification load. */
-  focusScore: number;
+  /** 0–100, from pickups, notifications and the longest phone-free stretch. Null without pickups data. */
+  focusScore: number | null;
   /** Points compared with yesterday. */
   focusScoreChange: number;
   screenTimeMinutes: number;
   /** Percent compared with the 7-day average. Negative means less. */
   screenTimeChangePct: number;
-  pickups: number;
+  /** Null when the data source can't see it (e.g. Shortcuts tracking). */
+  pickups: number | null;
   pickupsChangePct: number;
-  notifications: number;
-  longestFocusMinutes: number;
+  notifications: number | null;
+  /** Null when unknown (Screen Time screenshots don't show it). */
+  longestFocusMinutes: number | null;
   /** Steps counted by the phone today, or null if it hasn't reported any. */
   steps: number | null;
   hasCheckedInToday: boolean;
@@ -52,7 +54,8 @@ export interface AppUsage {
   appName: string;
   category: UsageCategory;
   minutes: number;
-  opens: number;
+  /** Null when unknown (Screen Time screenshots don't show opens per app). */
+  opens: number | null;
 }
 
 /** One bar in a usage timeline: an hour (day view) or a day (week view). */
@@ -67,8 +70,8 @@ export interface ActivityReport {
   range: TimeRange;
   totalMinutes: number;
   dailyAverageMinutes: number;
-  pickups: number;
-  notifications: number;
+  pickups: number | null;
+  notifications: number | null;
   timeline: UsageBucket[];
   categories: CategoryUsage[];
   topApps: AppUsage[];
@@ -167,4 +170,32 @@ export interface Credentials {
 export interface AuthResponse {
   token: string;
   account: Account;
+}
+
+/** POST /v1/screen-time/read: numbers read from Screen Time screenshots, for review. */
+export interface ScreenTimeReading {
+  isScreenTime: boolean;
+  period: 'day' | 'week' | 'unknown';
+  dayLabel: string | null;
+  date: string | null;
+  totalMinutes: number | null;
+  pickups: number | null;
+  notifications: number | null;
+  apps: { name: string; minutes: number; category: UsageCategory }[];
+  /** Anything unclear or inconsistent, to show the user. */
+  notes: string[];
+}
+
+/** PUT /v1/screen-time/days/{date}: a reviewed Screen Time day. */
+export interface ScreenTimeDay {
+  totalMinutes: number;
+  pickups: number | null;
+  notifications: number | null;
+  apps: { name: string; minutes: number; category: UsageCategory }[];
+}
+
+export interface ScreenshotImage {
+  mediaType: 'image/jpeg';
+  /** base64 */
+  data: string;
 }

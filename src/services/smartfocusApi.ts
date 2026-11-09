@@ -13,6 +13,9 @@ import type {
   DataSourceId,
   DataSourceStatus,
   InsightsReport,
+  ScreenshotImage,
+  ScreenTimeDay,
+  ScreenTimeReading,
   TimeRange,
 } from '@/types/models';
 
@@ -85,4 +88,19 @@ export function getDataSources(): Promise<DataSource[]> {
 /** Reports whether this phone can provide a signal and the user has allowed it. */
 export function setDataSourceStatus(id: DataSourceId, status: DataSourceStatus): Promise<DataSource> {
   return request(`/v1/data-sources/${id}`, { method: 'PUT', body: JSON.stringify({ status }) });
+}
+
+/** Reads Screen Time screenshots with AI. Nothing is saved; review, then saveScreenTimeDay. */
+export function readScreenTime(images: ScreenshotImage[]): Promise<ScreenTimeReading> {
+  return request('/v1/screen-time/read', { method: 'POST', body: JSON.stringify({ images }) });
+}
+
+/** Saves a reviewed Screen Time day (`date` is YYYY-MM-DD), replacing that day's usage. */
+export function saveScreenTimeDay(date: string, day: ScreenTimeDay): Promise<void> {
+  return request(`/v1/screen-time/days/${date}`, { method: 'PUT', body: JSON.stringify(day) });
+}
+
+/** Creates the key for Shortcuts automations. A new key replaces the old one. */
+export function createAutomationKey(): Promise<{ key: string }> {
+  return request('/v1/automation-key', { method: 'POST' });
 }
