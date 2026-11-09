@@ -65,6 +65,11 @@ export function uploadStepsDay(date: string, steps: number): Promise<void> {
   return request(`/v1/motion/days/${date}`, { method: 'PUT', body: JSON.stringify({ steps }) });
 }
 
+/** Uploads one night's sleep (`date` = the morning it ended). Replaces any earlier upload. */
+export function uploadSleepDay(date: string, minutesAsleep: number): Promise<void> {
+  return request(`/v1/sleep/days/${date}`, { method: 'PUT', body: JSON.stringify({ minutesAsleep }) });
+}
+
 export function getActivityReport(range: TimeRange): Promise<ActivityReport> {
   return request(`/v1/activity?range=${range}`);
 }

@@ -29,6 +29,8 @@ export interface DailySummary {
   longestFocusMinutes: number | null;
   /** Steps counted by the phone today, or null if it hasn't reported any. */
   steps: number | null;
+  /** Minutes asleep last night from Apple Health, or null if not reported. */
+  sleepMinutes: number | null;
   hasCheckedInToday: boolean;
 }
 
@@ -136,7 +138,7 @@ export type CheckInCreate = Omit<CheckIn, 'id' | 'createdAt'>;
 export type DataSourceStatus = 'connected' | 'notConnected' | 'unavailable';
 
 /** GET /v1/data-sources: which phone signals the user has granted. */
-export type DataSourceId = 'appUsage' | 'notifications' | 'motion';
+export type DataSourceId = 'appUsage' | 'notifications' | 'motion' | 'sleep';
 
 export interface DataSource {
   id: DataSourceId;

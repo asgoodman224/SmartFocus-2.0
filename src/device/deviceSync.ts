@@ -1,6 +1,8 @@
 import { api } from '@/services';
 import type { DataSourceId, DataSourceStatus } from '@/types/models';
 
+import { isHealthConnected } from './healthConnection';
+import { healthKitSupported, readHealthSleep, readHealthSteps } from './healthkit';
 import { getMotionStatus, readDailySteps } from './motion';
 
 type Listener = () => void;
@@ -27,15 +29,25 @@ export function onDeviceDataSynced(listener: Listener): () => void {
 }
 
 async function run() {
-  const motion = await getMotionStatus();
+  // Apple Health (in the SmartFocus build) gives 30 days of steps and sleep;
+  // otherwise steps come from the motion sensor (7 days, no sleep).
+  const health = await isHealthConnected();
+  const motion: DataSourceStatus = health ? 'connected' : await getMotionStatus();
+  const sleep: DataSourceStatus = health ? 'connected' : healthKitSupported ? 'notConnected' : 'unavailable';
   // App usage and notifications come from Screen Time imports and Shortcuts,
   // which the API marks as connected when they arrive.
-  const statuses: Partial<Record<DataSourceId, DataSourceStatus>> = { motion };
+  const statuses: Partial<Record<DataSourceId, DataSourceStatus>> = { motion, sleep };
   await Promise.all(
     Object.entries(statuses).map(([id, status]) => api.setDataSourceStatus(id as DataSourceId, status)),
   );
 
-  if (motion === 'connected') {
+  if (health) {
+    const [steps, nights] = await Promise.all([readHealthSteps(), readHealthSleep()]);
+    await Promise.all([
+      ...steps.map(({ date, steps: count }) => api.uploadStepsDay(date, count)),
+      ...nights.map(({ date, minutesAsleep }) => api.uploadSleepDay(date, minutesAsleep)),
+    ]);
+  } else if (motion === 'connected') {
     const days = await readDailySteps();
     await Promise.all(days.map(({ date, steps }) => api.uploadStepsDay(date, steps)));
   }
