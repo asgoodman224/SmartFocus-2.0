@@ -9,7 +9,8 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.asgoodman224.smartfocus"
+      "bundleIdentifier": "com.asgoodman224.smartfocus",
+      "appleTeamId": "A3CN46VQRX"
     },
     "android": {
       "adaptiveIcon": {
