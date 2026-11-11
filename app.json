@@ -50,6 +50,12 @@
           "NSHealthUpdateUsageDescription": false,
           "background": false
         }
+      ],
+      [
+        "react-native-device-activity",
+        {
+          "appGroup": "group.com.asgoodman224.smartfocus"
+        }
       ]
     ],
     "experiments": {

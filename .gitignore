@@ -257,3 +257,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Screen Time extensions, copied from react-native-device-activity at prebuild
+/targets
