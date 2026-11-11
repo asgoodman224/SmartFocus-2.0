@@ -194,7 +194,7 @@ export default function SettingsScreen() {
         title="Data sources"
         description={
           Platform.OS === 'ios'
-            ? 'SmartFocus only reads the signals you turn on. App usage comes from Screen Time imports and Shortcuts (Activity tab).'
+            ? 'SmartFocus only reads the signals you turn on. App usage comes from Screen Time and Shortcuts (Activity tab).'
             : 'SmartFocus only reads the signals you turn on.'
         }
       >

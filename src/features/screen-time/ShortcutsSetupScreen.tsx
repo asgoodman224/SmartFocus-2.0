@@ -79,8 +79,8 @@ export default function ShortcutsSetupScreen() {
           <AppText variant="headline">Track apps automatically</AppText>
           <AppText variant="callout" tone="secondary" style={styles.paragraph}>
             iPhone's Shortcuts app can tell SmartFocus each time an app you choose opens or closes. That gives real,
-            automatic time and opens for those apps. It can't see pickups or notifications; import Screen Time for
-            those.
+            automatic time and opens for those apps. It can't see pickups or notifications. Days tracked with
+            Screen Time use Screen Time instead.
           </AppText>
         </Card>
       </Section>

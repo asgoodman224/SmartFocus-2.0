@@ -37,7 +37,7 @@ export default function ActivityScreen() {
   const [range, setRange] = useState<ActivityRange>('day');
   const report = useAsync(() => api.getActivityReport(range), [range]);
   const router = useRouter();
-  // Picks up a day imported on the Screen Time screen.
+  // Picks up usage that arrived while another screen was open.
   useRevalidateOnFocus(report.revalidate);
 
   return (
@@ -48,10 +48,10 @@ export default function ActivityScreen() {
           <ListRow
             icon="phone-portrait-outline"
             iconTone="accent"
-            title="Import Screen Time"
-            subtitle="Add a day of real usage from screenshots"
+            title="Screen Time"
+            subtitle="Track real usage with Apple's Screen Time"
             showChevron
-            onPress={() => router.push('/screen-time-import')}
+            onPress={() => router.push('/screen-time-setup')}
           />
           <ListRow
             icon="flash-outline"

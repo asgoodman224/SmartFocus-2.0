@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { stopAllScreenTime } from '@/device/screenTime';
 import { api, ApiError } from '@/services';
 import { setAuthToken, setUnauthorizedHandler } from '@/services/http';
 import { tokenStorage } from '@/services/tokenStorage';
@@ -91,6 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    // Stop Screen Time first, so another account on this phone never gets this one's usage.
+    await stopAllScreenTime().catch(() => {});
     // Clear locally even if the server can't be reached.
     await api.signOut().catch(() => {});
     await clearSession();

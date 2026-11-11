@@ -4,6 +4,7 @@ import type { DataSourceId, DataSourceStatus } from '@/types/models';
 import { isHealthConnected } from './healthConnection';
 import { healthKitSupported, readHealthSleep, readHealthSteps } from './healthkit';
 import { getMotionStatus, readDailySteps } from './motion';
+import { syncScreenTime } from './screenTime';
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -34,12 +35,15 @@ async function run() {
   const health = await isHealthConnected();
   const motion: DataSourceStatus = health ? 'connected' : await getMotionStatus();
   const sleep: DataSourceStatus = health ? 'connected' : healthKitSupported ? 'notConnected' : 'unavailable';
-  // App usage and notifications come from Screen Time imports and Shortcuts,
-  // which the API marks as connected when they arrive.
+  // App usage comes from Screen Time and Shortcuts, which the API marks as
+  // connected when usage arrives.
   const statuses: Partial<Record<DataSourceId, DataSourceStatus>> = { motion, sleep };
   await Promise.all(
     Object.entries(statuses).map(([id, status]) => api.setDataSourceStatus(id as DataSourceId, status)),
   );
+
+  // Screen Time posts its own milestones; this re-sends any that didn't arrive.
+  const screenTime = syncScreenTime().catch(() => {});
 
   if (health) {
     const [steps, nights] = await Promise.all([readHealthSteps(), readHealthSleep()]);
@@ -51,4 +55,5 @@ async function run() {
     const days = await readDailySteps();
     await Promise.all(days.map(({ date, steps }) => api.uploadStepsDay(date, steps)));
   }
+  await screenTime;
 }

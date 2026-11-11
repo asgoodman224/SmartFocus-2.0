@@ -25,7 +25,7 @@ export interface DailySummary {
   pickups: number | null;
   pickupsChangePct: number;
   notifications: number | null;
-  /** Null when unknown (Screen Time screenshots don't show it). */
+  /** Null when unknown (the Screen Time API doesn't report it). */
   longestFocusMinutes: number | null;
   /** Steps counted by the phone today, or null if it hasn't reported any. */
   steps: number | null;
@@ -56,7 +56,7 @@ export interface AppUsage {
   appName: string;
   category: UsageCategory;
   minutes: number;
-  /** Null when unknown (Screen Time screenshots don't show opens per app). */
+  /** Null when unknown (the Screen Time API doesn't report opens). */
   opens: number | null;
 }
 
@@ -174,30 +174,12 @@ export interface AuthResponse {
   account: Account;
 }
 
-/** POST /v1/screen-time/read: numbers read from Screen Time screenshots, for review. */
-export interface ScreenTimeReading {
-  isScreenTime: boolean;
-  period: 'day' | 'week' | 'unknown';
-  dayLabel: string | null;
-  date: string | null;
-  totalMinutes: number | null;
-  pickups: number | null;
-  notifications: number | null;
-  apps: { name: string; minutes: number; category: UsageCategory }[];
-  /** Anything unclear or inconsistent, to show the user. */
-  notes: string[];
-}
+/** An app group tracked with the Screen Time API; `total` is every app. */
+export type ScreenTimeGroup = 'total' | 'social' | 'entertainment' | 'communication' | 'productivity';
 
-/** PUT /v1/screen-time/days/{date}: a reviewed Screen Time day. */
-export interface ScreenTimeDay {
-  totalMinutes: number;
-  pickups: number | null;
-  notifications: number | null;
-  apps: { name: string; minutes: number; category: UsageCategory }[];
-}
-
-export interface ScreenshotImage {
-  mediaType: 'image/jpeg';
-  /** base64 */
-  data: string;
+/** POST /v1/screen-time/usage: a group of apps reached `minutes` on `date` (default today). */
+export interface ScreenTimeMilestone {
+  group: ScreenTimeGroup;
+  minutes: number;
+  date?: string;
 }
