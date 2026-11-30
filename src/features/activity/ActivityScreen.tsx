@@ -53,14 +53,6 @@ export default function ActivityScreen() {
             showChevron
             onPress={() => router.push('/screen-time-setup')}
           />
-          <ListRow
-            icon="flash-outline"
-            iconTone="accent"
-            title="Track apps automatically"
-            subtitle="Set up Shortcuts for the apps you choose"
-            showChevron
-            onPress={() => router.push('/shortcuts-setup')}
-          />
         </Card>
       </Section>
       <SegmentedControl

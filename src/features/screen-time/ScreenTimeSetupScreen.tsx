@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Modal, StyleSheet, View } from 'react-native';
 
@@ -28,7 +27,6 @@ import type { ScreenTimeGroup } from '@/types/models';
  */
 export default function ScreenTimeSetupScreen() {
   const styles = useStyles(createStyles);
-  const router = useRouter();
   const [access, setAccess] = useState<ScreenTimeAccess>(() => getScreenTimeAccess());
   const [isAsking, setIsAsking] = useState(false);
   const [editing, setEditing] = useState<ScreenTimeGroup | null>(null);
@@ -47,16 +45,6 @@ export default function ScreenTimeSetupScreen() {
                 ? 'This build of SmartFocus was made before Screen Time was added. Install a new development build to use it.'
                 : 'Real Screen Time uses Apple\'s Screen Time API, which only works in the SmartFocus build on an iPhone, not in Expo Go.'}
             </AppText>
-            <AppText variant="callout" tone="secondary" style={styles.paragraph}>
-              Until then, Shortcuts can track the apps you choose.
-            </AppText>
-            <Button
-              title="Track apps with Shortcuts"
-              icon="flash-outline"
-              variant="secondary"
-              onPress={() => router.replace('/shortcuts-setup')}
-              style={styles.button}
-            />
           </Card>
         </Section>
       </Screen>

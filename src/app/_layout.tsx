@@ -66,10 +66,6 @@ function RootNavigator() {
             name="screen-time-setup"
             options={{ headerShown: true, title: 'Screen Time', presentation: 'modal' }}
           />
-          <Stack.Screen
-            name="shortcuts-setup"
-            options={{ headerShown: true, title: 'Track apps with Shortcuts', presentation: 'modal' }}
-          />
         </Stack.Protected>
         <Stack.Protected guard={!isSignedIn}>
           <Stack.Screen name="sign-in" />
