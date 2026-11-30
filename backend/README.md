@@ -29,6 +29,8 @@ EXPO_PUBLIC_USE_MOCK_DATA=false
 | `npm run dev` | Run the API, restarting on changes |
 | `npm start`   | Run the API                       |
 | `npm test`    | Run the tests (no database needed; set `TEST_DATABASE_URL` to also test a database) |
+| `npm run export` | Save every table and view as CSV, participants identified by study ID only (see [Study data](#study-data)) |
+| `npm run verify -- <api url>` | Check data collection end to end against a running API, acting like a phone (see [Study data](#study-data)) |
 
 ## Storage (MySQL or PostgreSQL)
 
@@ -48,13 +50,14 @@ Every row belongs to an account (`account_id`, joined to `accounts.email`):
 
 | Table          | One row per |
 | -------------- | ----------- |
-| `accounts`     | Participant (email, time zone) |
+| `accounts`     | Participant (study ID, email, time zone) |
 | `sessions`     | Signed-in device (token hash only) |
-| `check_ins`    | Check-in: mood, energy, focus, sleep quality, kind, note, when it happened |
-| `data_sources` | Permission status per participant (app usage, notifications, motion) |
+| `check_ins`    | Check-in: mood, anxiety, energy, focus, sleep quality, kind, note, when it happened, the phone's `client_id` |
+| `data_sources` | Permission status per participant (app usage, notifications, motion, sleep) |
 | `usage_days`   | Local day of phone use (longest focus stretch) |
 | `usage_hours`  | Hour of that day: pickups, notifications |
 | `app_usage`    | App used in that hour: seconds, opens, category |
+| `screen_time_reports` | iPhone Screen Time milestone: a group of apps (all apps, social, entertainment, messaging, productivity) reached N minutes that day, when it arrived, and whether the phone's background monitor or the app sent it |
 | `health_days`  | Local day of health totals: sleep (minutes, bedtime, wake time), steps, exercise, distance (NULL means no data) |
 | `wellness_days` | Local day: the wellness score (0–100) the app showed, and its body, mind and digital parts |
 | `devices`      | Participant's phone: model, OS and app version, first and last sync |
@@ -65,8 +68,8 @@ Two views are made for analysis and are rebuilt on every start:
 
 | View            | One row per |
 | --------------- | ----------- |
-| `daily_summary` | Participant and local day with any data: screen, social and app counts, pickups, notifications, longest focus, sleep, steps, exercise, distance, check-in count and average ratings, wellness score. Export it as CSV from Beekeeper for statistics. |
-| `participants`  | Participant: sign-up time, last sync, phone, app version, how many days of each kind of data, first and last day. Use it to spot who has stopped syncing. |
+| `daily_summary` | Participant (study ID) and local day with any data: where phone use came from (`usage_source`: `android` or `ios_screen_time`), screen time in total and per category, app count, pickups, notifications, longest focus, sleep, steps, exercise, distance, check-in count and average ratings (mood, anxiety, energy, focus, sleep quality), wellness score. NULL means no data. |
+| `participants`  | Participant: study ID, sign-up time, platform, last sync, phone, app version, how many days of each kind of data, first and last day. Use it to spot who has stopped syncing. |
 
 Timestamps are UTC; join `accounts.timezone` to convert bedtimes to local time.
 
@@ -106,6 +109,8 @@ Everything except sign-up, sign-in and `/health` needs `Authorization: Bearer <t
 | PUT    | `/v1/health/days/{date}`    | Phone uploads a day of health data               |
 | PUT    | `/v1/wellness/days/{date}`  | Phone uploads the day's wellness score: `{score, body, mind, digital}`, each 0–100 or `null` |
 | PUT    | `/v1/me/device`             | Phone reports itself on each sync: `{installId, platform, manufacturer?, model?, osVersion?, appVersion?}` |
+| POST   | `/v1/screen-time/key`       | iPhone: create the key its Screen Time monitor signs reports with (revokes the previous one) → `{key}` |
+| POST   | `/v1/screen-time/usage`     | iPhone: a Screen Time milestone `{group, minutes, date?}` (see below) |
 | GET    | `/health`                   | Liveness check                                   |
 
 ### Usage uploads
@@ -142,7 +147,7 @@ POST /v1/check-ins
 }
 ```
 
-`mood`, `energy` and `focus` (1–5) are required; the rest are optional, and `null` counts as not given. `kind` is `morning`, `midday`, `evening` or `anytime`; `sleepQuality` (1–5) answers "how did you sleep?". `createdAt` is when the user checked in on the phone, with a `Z` or offset; leave it out for "now". A phone that was offline can upload check-ins later with their original time, up to 30 days back (and at most 5 minutes ahead, for clock drift); anything else is a 422. The response (201) is the saved check-in with its `id`; `note`, `kind` and `sleepQuality` are left out when not given.
+`mood`, `energy` and `focus` (1–5) are required; the rest are optional, and `null` counts as not given. `kind` is `morning`, `midday`, `evening` or `anytime`; `sleepQuality` (1–5) answers "how did you sleep?" and `anxiety` (1–5) "how anxious do you feel?". `clientId` is a random id (8–64 letters, digits, `-` or `_`) the phone gives the check-in: sending the same one again returns the check-in already saved instead of a duplicate, so a phone can safely retry. `createdAt` is when the user checked in on the phone, with a `Z` or offset; leave it out for "now". A phone that was offline can upload check-ins later with their original time, up to 30 days back (and at most 5 minutes ahead, for clock drift); anything else is a 422. The response (201) is the saved check-in with its `id`; `note`, `kind` and `sleepQuality` are left out when not given.
 
 ### Health uploads
 
@@ -166,6 +171,23 @@ All values are whole numbers: `sleepMinutes` and `exerciseMinutes` 0–1440, `st
   { "date": "2026-09-15", "sleepMinutes": 450, "steps": 8200, "exerciseMinutes": 35, "distanceMeters": 6100 }
 ]
 ```
+
+### iPhone Screen Time
+
+Apple doesn't give apps raw screen time. An iPhone extension is told each time a group of apps passes a milestone that day (every 15 minutes up to 4 hours, every 30 to 8 hours, then hourly to 12 hours) and posts it:
+
+```json
+POST /v1/screen-time/usage
+{ "group": "total", "minutes": 45 }
+```
+
+`group` is `total` (every app), `social`, `entertainment`, `communication` or `productivity`. The extension can't set headers reliably, so it may send its key as `"key"` in the body, with any Content-Type. The app also re-sends recorded milestones with a `date` (up to 7 days back) when it opens, in case a post was lost. Each milestone is stored once; a group's minutes for a day are its highest milestone, so repeats and late arrivals are safe. A milestone without a `date` that is larger than the minutes since local midnight is counted for the day before (sent just before midnight, arrived just after).
+
+## Study data
+
+`npm run export` writes one CSV per table and view to `exports/<time>/` (ignored by git), with participants identified by study ID only: no emails or account ids. It reads the same database settings as the server. For the Railway database, run it on your computer with `EXPORT_DATABASE_URL` set to the Postgres service's public URL (`DATABASE_PUBLIC_URL` on its **Variables** tab).
+
+`npm run verify -- https://<your api>` checks data collection end to end, acting like a phone: it creates a throwaway participant (`qa+<time>@smartfocus.test`) and uploads health days, Screen Time milestones and check-ins, including duplicates, out-of-order milestones and a delayed check-in, then reads them back and prints PASS or FAIL per check. Run it again with the same email (`npm run verify -- <url> <email>`), for example after a redeploy, to check that the data survived and that re-sending added no duplicates.
 
 ## How it's organized
 
