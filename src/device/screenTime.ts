@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 
 import { api } from '@/services';
 import { API_BASE_URL } from '@/services/config';
-import type { ScreenTimeGroup } from '@/types/models';
+import type { DataSourceStatus, ScreenTimeGroup } from '@/types/models';
 
 import { localDateString, startOfLocalDay } from './dates';
 
@@ -119,6 +119,16 @@ export function describeSelection(selection: string): string {
     meta.webDomainCount && `${meta.webDomainCount} ${meta.webDomainCount === 1 ? 'website' : 'websites'}`,
   ].filter(Boolean);
   return parts.length ? parts.join(', ') : 'Nothing chosen';
+}
+
+/**
+ * App usage status for the API: connected while Screen Time is allowed and
+ * tracking, notConnected otherwise (including when access was turned off in
+ * iOS Settings), or null where this build has no Screen Time.
+ */
+export function screenTimeStatus(): DataSourceStatus | null {
+  if (!deviceActivity()) return null;
+  return getScreenTimeAccess() === 'approved' && trackedGroups().length > 0 ? 'connected' : 'notConnected';
 }
 
 export function isTracking(group: ScreenTimeGroup): boolean {

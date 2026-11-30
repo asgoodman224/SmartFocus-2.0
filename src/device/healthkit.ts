@@ -73,7 +73,9 @@ export async function readHealthSteps(days = HEALTH_HISTORY_DAYS): Promise<{ dat
  * date the night ended (the morning). Overlapping samples from iPhone and
  * Apple Watch are merged so time isn't counted twice.
  */
-export async function readHealthSleep(days = HEALTH_HISTORY_DAYS): Promise<{ date: string; minutesAsleep: number }[]> {
+export async function readHealthSleep(days = HEALTH_HISTORY_DAYS): Promise<
+  { date: string; minutesAsleep: number; start: string; end: string }[]
+> {
   const hk = healthKit();
   if (!hk) return [];
   // Start the evening before the first morning, so that night is complete.
@@ -109,7 +111,13 @@ export async function readHealthSleep(days = HEALTH_HISTORY_DAYS): Promise<{ dat
         }
       }
       total += curEnd - curStart;
-      return { date, minutesAsleep: Math.min(1440, Math.round(total / 60000)) };
+      return {
+        date,
+        minutesAsleep: Math.min(1440, Math.round(total / 60000)),
+        // Bedtime and wake time: the night's first and last asleep moments.
+        start: new Date(intervals[0][0]).toISOString(),
+        end: new Date(Math.max(...intervals.map(([, end]) => end))).toISOString(),
+      };
     })
     .filter((night) => night.date <= localDateString(new Date()))
     .sort((a, b) => a.date.localeCompare(b.date));
