@@ -8,7 +8,20 @@ const path = require('node:path');
 const mysql = require('mysql2/promise');
 
 const { EmailTakenError } = require('./index');
-const { newId, toAccount, toSession, toCheckIn, toHealthDay, toWellnessDay, toDevice, usageRows, toUsageDays } = require('./rows');
+const {
+  newId,
+  studyIdFor,
+  toAccount,
+  toSession,
+  toCheckIn,
+  toHealthDay,
+  toWellnessDay,
+  toDevice,
+  toScreenTimeDays,
+  exportSql,
+  usageRows,
+  toUsageDays,
+} = require('./rows');
 
 const SCHEMA_STATEMENTS = fs
   .readFileSync(path.join(__dirname, 'schema.mysql.sql'), 'utf8')
@@ -44,8 +57,8 @@ function createMysqlStore(options) {
           try {
             await conn.query(statement);
           } catch (err) {
-            // ALTER TABLE … ADD COLUMN on a database that already has it.
-            if (err.code !== 'ER_DUP_FIELDNAME') throw err;
+            // ALTER TABLE … ADD COLUMN or CREATE INDEX on a database that already has it.
+            if (err.code !== 'ER_DUP_FIELDNAME' && err.code !== 'ER_DUP_KEYNAME') throw err;
           }
         }
       } finally {
@@ -94,8 +107,9 @@ function createMysqlStore(options) {
 
     async createAccount({ email, passwordHash, timezone, id = newId() }) {
       try {
-        await query('INSERT INTO accounts (id, email, password_hash, timezone) VALUES (?, ?, ?, ?)', [
+        await query('INSERT INTO accounts (id, study_id, email, password_hash, timezone) VALUES (?, ?, ?, ?, ?)', [
           id,
+          studyIdFor(id),
           email,
           passwordHash,
           timezone,
@@ -104,13 +118,14 @@ function createMysqlStore(options) {
         if (err.code === 'ER_DUP_ENTRY') throw new EmailTakenError(email);
         throw err;
       }
-      return { id, email, passwordHash, timezone };
+      return { id, studyId: studyIdFor(id), email, passwordHash, timezone, screenTimeTokenHash: null };
     },
 
     async updateAccount(accountId, changes) {
       await query(
-        'UPDATE accounts SET password_hash = COALESCE(?, password_hash), timezone = COALESCE(?, timezone) WHERE id = ?',
-        [changes.passwordHash ?? null, changes.timezone ?? null, accountId],
+        `UPDATE accounts SET password_hash = COALESCE(?, password_hash), timezone = COALESCE(?, timezone),
+           screen_time_token_hash = COALESCE(?, screen_time_token_hash) WHERE id = ?`,
+        [changes.passwordHash ?? null, changes.timezone ?? null, changes.screenTimeTokenHash ?? null, accountId],
       );
       const account = await this.getAccount(accountId);
       if (!account) throw new Error(`No account ${accountId}`);
@@ -134,13 +149,35 @@ function createMysqlStore(options) {
       await query('DELETE FROM sessions WHERE token_hash = ?', [tokenHash]);
     },
 
-    async createCheckIn(accountId, { createdAt, localDay, mood, energy, focus, note, kind, sleepQuality }) {
+    async createCheckIn(accountId, fields) {
+      const { createdAt, localDay, mood, anxiety, energy, focus, note, kind, sleepQuality, clientId } = fields;
       const id = newId();
-      await query(
-        `INSERT INTO check_ins (id, account_id, created_at, local_day, mood, energy, focus, note, kind, sleep_quality)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, accountId, createdAt, localDay ?? null, mood, energy, focus, note || null, kind ?? null, sleepQuality ?? null],
-      );
+      try {
+        await query(
+          `INSERT INTO check_ins
+             (id, account_id, created_at, local_day, mood, anxiety, energy, focus, note, kind, sleep_quality, client_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            id,
+            accountId,
+            createdAt,
+            localDay ?? null,
+            mood,
+            anxiety ?? null,
+            energy,
+            focus,
+            note || null,
+            kind ?? null,
+            sleepQuality ?? null,
+            clientId ?? null,
+          ],
+        );
+      } catch (err) {
+        // A check-in the phone already sent (same clientId) is returned, not saved again.
+        if (err.code !== 'ER_DUP_ENTRY' || !clientId) throw err;
+        const [existing] = await query('SELECT * FROM check_ins WHERE account_id = ? AND client_id = ?', [accountId, clientId]);
+        return toCheckIn(existing);
+      }
       return toCheckIn((await query('SELECT * FROM check_ins WHERE id = ?', [id]))[0]);
     },
 
@@ -211,6 +248,28 @@ function createMysqlStore(options) {
         ),
       ]);
       return toUsageDays(days, hours, apps);
+    },
+
+    async addScreenTimeReport(accountId, { date, group, minutes, sentBy }) {
+      // A milestone already stored keeps its first arrival time.
+      await query(
+        `INSERT INTO screen_time_reports (account_id, day, app_group, minutes, sent_by) VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE minutes = minutes`,
+        [accountId, date, group, minutes, sentBy],
+      );
+    },
+
+    async getScreenTimeDays(accountId, firstDate, lastDate) {
+      const rows = await query(
+        `SELECT day, app_group, MAX(minutes) AS minutes FROM screen_time_reports
+          WHERE account_id = ? AND day BETWEEN ? AND ? GROUP BY day, app_group ORDER BY day`,
+        [accountId, firstDate, lastDate],
+      );
+      return toScreenTimeDays(rows);
+    },
+
+    async exportRows(name) {
+      return query(exportSql(name));
     },
 
     async replaceHealthDay(accountId, day) {

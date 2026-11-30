@@ -7,7 +7,20 @@ const path = require('node:path');
 const { Pool, types } = require('pg');
 
 const { EmailTakenError } = require('./index');
-const { newId, toAccount, toSession, toCheckIn, toHealthDay, toWellnessDay, toDevice, usageRows, toUsageDays } = require('./rows');
+const {
+  newId,
+  studyIdFor,
+  toAccount,
+  toSession,
+  toCheckIn,
+  toHealthDay,
+  toWellnessDay,
+  toDevice,
+  toScreenTimeDays,
+  exportSql,
+  usageRows,
+  toUsageDays,
+} = require('./rows');
 
 // Return DATE columns as "YYYY-MM-DD" strings, not JS Dates at local midnight.
 types.setTypeParser(types.builtins.DATE, (value) => value);
@@ -78,8 +91,8 @@ function createPostgresStore({ connectionString, schema, ssl } = {}) {
     async createAccount({ email, passwordHash, timezone, id = newId() }) {
       try {
         const { rows } = await query(
-          'INSERT INTO accounts (id, email, password_hash, timezone) VALUES ($1, $2, $3, $4) RETURNING *',
-          [id, email, passwordHash, timezone],
+          'INSERT INTO accounts (id, study_id, email, password_hash, timezone) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+          [id, studyIdFor(id), email, passwordHash, timezone],
         );
         return toAccount(rows[0]);
       } catch (err) {
@@ -91,9 +104,10 @@ function createPostgresStore({ connectionString, schema, ssl } = {}) {
     async updateAccount(accountId, changes) {
       const { rows } = await query(
         `UPDATE accounts
-            SET password_hash = COALESCE($2, password_hash), timezone = COALESCE($3, timezone)
+            SET password_hash = COALESCE($2, password_hash), timezone = COALESCE($3, timezone),
+                screen_time_token_hash = COALESCE($4, screen_time_token_hash)
           WHERE id = $1 RETURNING *`,
-        [accountId, changes.passwordHash ?? null, changes.timezone ?? null],
+        [accountId, changes.passwordHash ?? null, changes.timezone ?? null, changes.screenTimeTokenHash ?? null],
       );
       if (!rows[0]) throw new Error(`No account ${accountId}`);
       return toAccount(rows[0]);
@@ -115,13 +129,32 @@ function createPostgresStore({ connectionString, schema, ssl } = {}) {
       await query('DELETE FROM sessions WHERE token_hash = $1', [tokenHash]);
     },
 
-    async createCheckIn(accountId, { createdAt, localDay, mood, energy, focus, note, kind, sleepQuality }) {
+    async createCheckIn(accountId, fields) {
+      const { createdAt, localDay, mood, anxiety, energy, focus, note, kind, sleepQuality, clientId } = fields;
+      // A check-in the phone already sent (same clientId) is returned, not saved again.
       const { rows } = await query(
-        `INSERT INTO check_ins (id, account_id, created_at, local_day, mood, energy, focus, note, kind, sleep_quality)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
-        [newId(), accountId, createdAt, localDay ?? null, mood, energy, focus, note || null, kind ?? null, sleepQuality ?? null],
+        `INSERT INTO check_ins
+           (id, account_id, created_at, local_day, mood, anxiety, energy, focus, note, kind, sleep_quality, client_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ON CONFLICT (account_id, client_id) DO NOTHING RETURNING *`,
+        [
+            newId(),
+            accountId,
+            createdAt,
+            localDay ?? null,
+            mood,
+            anxiety ?? null,
+            energy,
+            focus,
+            note || null,
+            kind ?? null,
+            sleepQuality ?? null,
+            clientId ?? null,
+          ],
       );
-      return toCheckIn(rows[0]);
+      if (rows[0]) return toCheckIn(rows[0]);
+      const existing = await query('SELECT * FROM check_ins WHERE account_id = $1 AND client_id = $2', [accountId, clientId]);
+      return toCheckIn(existing.rows[0]);
     },
 
     async listCheckIns(accountId, limit) {
@@ -190,6 +223,28 @@ function createPostgresStore({ connectionString, schema, ssl } = {}) {
         ),
       ]);
       return toUsageDays(days.rows, hours.rows, apps.rows);
+    },
+
+    async addScreenTimeReport(accountId, { date, group, minutes, sentBy }) {
+      await query(
+        `INSERT INTO screen_time_reports (account_id, day, app_group, minutes, sent_by) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (account_id, day, app_group, minutes) DO NOTHING`,
+        [accountId, date, group, minutes, sentBy],
+      );
+    },
+
+    async getScreenTimeDays(accountId, firstDate, lastDate) {
+      const { rows } = await query(
+        `SELECT day, app_group, MAX(minutes) AS minutes FROM screen_time_reports
+          WHERE account_id = $1 AND day BETWEEN $2 AND $3 GROUP BY day, app_group ORDER BY day`,
+        [accountId, firstDate, lastDate],
+      );
+      return toScreenTimeDays(rows);
+    },
+
+    async exportRows(name) {
+      const { rows } = await query(exportSql(name));
+      return rows;
     },
 
     async replaceHealthDay(accountId, day) {

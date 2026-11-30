@@ -12,9 +12,15 @@
  * Shapes (JSDoc; dates are "YYYY-MM-DD" strings in the user's local calendar,
  * timestamps are JS Dates in UTC)
  *
- * @typedef {{ id: string, email: string, passwordHash: string, timezone: string }} Account
+ * @typedef {{
+ *   id: string, studyId: string, email: string, passwordHash: string, timezone: string,
+ *   screenTimeTokenHash: string | null
+ * }} Account
  *   `email` is stored lowercased and must be unique. `passwordHash` is a
  *   ~150-character string. `timezone` is an IANA name, e.g. "America/New_York".
+ *   `studyId` ("SF-" + the id's first 6 characters, upper case) identifies the
+ *   participant in exports. `screenTimeTokenHash` is the session hash of the
+ *   iPhone Screen Time monitor's key, so a new key can revoke the old one.
  *
  * @typedef {{ tokenHash: string, accountId: string, createdAt: Date, expiresAt: Date }} Session
  *   `tokenHash` is a 64-character hex SHA-256 (the token itself is never stored).
@@ -22,16 +28,18 @@
  * @typedef {'morning' | 'midday' | 'evening' | 'anytime'} CheckInKind
  * @typedef {{
  *   id: string, createdAt: Date, mood: number, energy: number, focus: number,
- *   note?: string, kind?: CheckInKind, sleepQuality?: number
+ *   note?: string, kind?: CheckInKind, sleepQuality?: number, anxiety?: number, clientId?: string
  * }} CheckIn
- *   Ratings (mood, energy, focus, sleepQuality) are 1–5. `note` is at most
+ *   Ratings (mood, energy, focus, sleepQuality, anxiety) are 1–5. `clientId`
+ *   is the phone's id for the check-in, unique per account: creating one
+ *   with a clientId that exists returns the saved check-in instead. `note` is at most
  *   280 characters. `note`, `kind` and `sleepQuality` are optional: absent
  *   (not null) when not given, so store them as nullable columns and leave
  *   them out of the returned object when NULL. `createdAt` is when the user
  *   checked in on the phone, which may be up to 30 days before the upload
  *   (offline phones), so it is set by the caller, not by the database.
  *
- * @typedef {'appUsage' | 'notifications' | 'motion'} DataSourceId
+ * @typedef {'appUsage' | 'notifications' | 'motion' | 'sleep'} DataSourceId
  * @typedef {'connected' | 'notConnected' | 'unavailable'} DataSourceStatus
  *
  * @typedef {{ appId: string, appName: string, category: string, seconds: number, opens: number }} AppUsage
@@ -71,7 +79,7 @@
  *   getAccountByEmail(email)                   → Account | null   (email already lowercased)
  *   createAccount({ email, passwordHash, timezone }) → Account     (generates the id;
  *       throws EmailTakenError if the email exists, including under a race)
- *   updateAccount(accountId, { passwordHash?, timezone? }) → Account (only given fields)
+ *   updateAccount(accountId, { passwordHash?, timezone?, screenTimeTokenHash? }) → Account (only given fields)
  *
  * Sessions
  *   createSession(session)                     → void
@@ -79,7 +87,7 @@
  *   deleteSession(tokenHash)                   → void   (missing is not an error)
  *
  * Check-ins
- *   createCheckIn(accountId, { createdAt, localDay, mood, energy, focus, note?, kind?, sleepQuality? })
+ *   createCheckIn(accountId, { createdAt, localDay, mood, energy, focus, note?, kind?, sleepQuality?, anxiety?, clientId? })
  *       → CheckIn (generates the id; optional fields may be undefined; `localDay`
  *       is the participant's "YYYY-MM-DD", stored for analysis and not returned)
  *   listCheckIns(accountId, limit)             → CheckIn[]  newest createdAt first
@@ -93,6 +101,13 @@
  *   replaceUsageDay(accountId, day)            → void   (day: UsageDay; replaces that date)
  *   getUsageDays(accountId, firstDate, lastDate) → UsageDay[]  dates in [first, last], any order
  *
+ * iPhone Screen Time
+ *   addScreenTimeReport(accountId, { date, group, minutes, sentBy: 'monitor' | 'app' }) → void
+ *       (one milestone; one already stored is ignored and keeps its first arrival time)
+ *   getScreenTimeDays(accountId, firstDate, lastDate) → { date, groups: { [group]: minutes } }[]
+ *       (each group's highest milestone per day)
+ * Exports (SQL stores only)
+ *   exportRows(name)                           → rows of one export in ./rows.js EXPORTS
  * Health
  *   replaceHealthDay(accountId, day)           → void   (day: HealthDay; replaces that date)
  *   getHealthDays(accountId, firstDate, lastDate) → HealthDay[]  dates in [first, last], any order

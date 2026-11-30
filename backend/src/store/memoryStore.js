@@ -5,6 +5,7 @@
 const { randomUUID } = require('node:crypto');
 
 const { EmailTakenError } = require('./index');
+const { studyIdFor } = require('./rows');
 
 const newId = () => randomUUID().replaceAll('-', '');
 // Callers get copies, so they can't change stored data by accident.
@@ -19,6 +20,7 @@ function createMemoryStore() {
   const healthDays = new Map(); // accountId → Map(date → HealthDay)
   const wellnessDays = new Map(); // accountId → Map(date → WellnessDay)
   const devices = new Map(); // accountId → Map(installId → Device)
+  const screenTimeReports = new Map(); // accountId → Map("date group minutes" → report)
 
   const listFor = (map, accountId, empty) => {
     if (!map.has(accountId)) map.set(accountId, empty());
@@ -38,7 +40,7 @@ function createMemoryStore() {
       if ([...accounts.values()].some((account) => account.email === email)) {
         throw new EmailTakenError(email);
       }
-      const account = { id, email, passwordHash, timezone };
+      const account = { id, studyId: studyIdFor(id), email, passwordHash, timezone, screenTimeTokenHash: null };
       accounts.set(id, account);
       return copy(account);
     },
@@ -48,6 +50,7 @@ function createMemoryStore() {
       if (!account) throw new Error(`No account ${accountId}`);
       if (changes.passwordHash !== undefined) account.passwordHash = changes.passwordHash;
       if (changes.timezone !== undefined) account.timezone = changes.timezone;
+      if (changes.screenTimeTokenHash !== undefined) account.screenTimeTokenHash = changes.screenTimeTokenHash;
       return copy(account);
     },
 
@@ -65,12 +68,17 @@ function createMemoryStore() {
 
     async createCheckIn(accountId, fields) {
       const { localDay, ...rest } = fields; // stored for analysis only, never returned
+      const list = listFor(checkIns, accountId, () => []);
+      // A check-in the phone already sent (same clientId) is returned, not saved again.
+      const existing = rest.clientId != null && list.find((c) => c.clientId === rest.clientId);
+      if (existing) return copy(existing);
       const checkIn = { id: newId(), ...rest };
       // Optional fields are left out rather than stored as empty.
       if (!checkIn.note) delete checkIn.note;
-      if (checkIn.kind == null) delete checkIn.kind;
-      if (checkIn.sleepQuality == null) delete checkIn.sleepQuality;
-      listFor(checkIns, accountId, () => []).push(checkIn);
+      for (const key of ['kind', 'sleepQuality', 'anxiety', 'clientId']) {
+        if (checkIn[key] == null) delete checkIn[key];
+      }
+      list.push(checkIn);
       return copy(checkIn);
     },
 
@@ -99,6 +107,27 @@ function createMemoryStore() {
     async getUsageDays(accountId, firstDate, lastDate) {
       const days = listFor(usageDays, accountId, () => new Map());
       return copy([...days.values()].filter((d) => d.date >= firstDate && d.date <= lastDate));
+    },
+
+    async addScreenTimeReport(accountId, { date, group, minutes, sentBy }) {
+      const reports = listFor(screenTimeReports, accountId, () => new Map());
+      const key = `${date} ${group} ${minutes}`;
+      if (!reports.has(key)) reports.set(key, { date, group, minutes, sentBy, receivedAt: new Date() });
+    },
+
+    async getScreenTimeDays(accountId, firstDate, lastDate) {
+      const byDay = new Map();
+      for (const { date, group, minutes } of listFor(screenTimeReports, accountId, () => new Map()).values()) {
+        if (date < firstDate || date > lastDate) continue;
+        if (!byDay.has(date)) byDay.set(date, { date, groups: {} });
+        const groups = byDay.get(date).groups;
+        groups[group] = Math.max(groups[group] ?? 0, minutes);
+      }
+      return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+    },
+
+    async exportRows() {
+      throw new Error('Exports need a database: set DATABASE_URL.');
     },
 
     async replaceHealthDay(accountId, day) {
