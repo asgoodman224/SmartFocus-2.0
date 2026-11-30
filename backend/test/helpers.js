@@ -69,6 +69,7 @@ async function makeClient() {
   const client = {
     store,
     clock,
+    app,
     get: (path, opts) => send('get', path, undefined, opts),
     post: (path, body, opts) => send('post', path, body, opts),
     put: (path, body, opts) => send('put', path, body, opts),

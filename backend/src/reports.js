@@ -14,9 +14,48 @@ const TOP_APPS_LIMIT = 6;
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 const mean = (values) => sum(values) / values.length;
 const toMinutes = (seconds) => Math.round(seconds / 60);
+const known = (values) => values.filter((value) => value !== null && value !== undefined);
+/** Sum of the known values, or null if none are known. */
+const sumKnown = (values) => (known(values).length ? sum(known(values)) : null);
+
+/** Names shown for iPhone Screen Time groups, which stand in for apps. */
+const SCREEN_TIME_GROUPS = {
+  social: { appName: 'Social apps', category: 'social' },
+  entertainment: { appName: 'Entertainment apps', category: 'entertainment' },
+  communication: { appName: 'Messaging apps', category: 'communication' },
+  productivity: { appName: 'Productivity apps', category: 'productivity' },
+};
+
+/**
+ * An iPhone Screen Time day as a usage day with whole-day totals (`summary`)
+ * and no hours: Apple reports minutes per group of apps, not per hour, and no
+ * pickups or notifications. The total is the "All apps" group when tracked.
+ */
+function screenTimeUsageDay({ date, groups }) {
+  const apps = Object.entries(groups)
+    .filter(([group]) => SCREEN_TIME_GROUPS[group])
+    .map(([group, minutes]) => ({ appId: `screen-time-${group}`, ...SCREEN_TIME_GROUPS[group], seconds: minutes * 60, opens: null }));
+  const totalMinutes = groups.total ?? sum(apps.map((app) => app.seconds / 60));
+  return {
+    date,
+    longestFocusMinutes: null,
+    hours: [],
+    summary: { screenSeconds: totalMinutes * 60, pickups: null, notifications: null, apps },
+  };
+}
+
+/** Usage days in [first, last]: Android uploads, and iPhone Screen Time days where there is no upload. */
+async function getUsageDays(store, accountId, first, last) {
+  const [uploaded, screenTime] = await Promise.all([
+    store.getUsageDays(accountId, first, last),
+    store.getScreenTimeDays(accountId, first, last),
+  ]);
+  const uploadedDates = new Set(uploaded.map((day) => day.date));
+  return [...uploaded, ...screenTime.filter((day) => !uploadedDates.has(day.date)).map(screenTimeUsageDay)];
+}
 
 function pctChange(current, baseline) {
-  if (!baseline) return 0;
+  if (!baseline || current === null || current === undefined) return 0;
   return Math.round(((current - baseline) / baseline) * 100);
 }
 
@@ -25,20 +64,33 @@ function pctChange(current, baseline) {
  * compare a partial "today" with the same part of earlier days.
  */
 function dayStats(day, throughHour = 23) {
-  const hours = day.hours.filter((h) => h.hour <= throughHour);
-  const stats = {
-    screenSeconds: sum(hours.flatMap((h) => h.apps.map((a) => a.seconds))),
-    pickups: sum(hours.map((h) => h.pickups)),
-    notifications: sum(hours.map((h) => h.notifications)),
-    longestFocusMinutes: day.longestFocusMinutes,
-  };
+  let stats;
+  if (day.summary) {
+    // An iPhone Screen Time day: whole-day totals, no hourly detail.
+    stats = { ...day.summary, longestFocusMinutes: day.longestFocusMinutes };
+    delete stats.apps;
+  } else {
+    const hours = day.hours.filter((h) => h.hour <= throughHour);
+    stats = {
+      screenSeconds: sum(hours.flatMap((h) => h.apps.map((a) => a.seconds))),
+      pickups: sum(hours.map((h) => h.pickups)),
+      notifications: sum(hours.map((h) => h.notifications)),
+      longestFocusMinutes: day.longestFocusMinutes,
+    };
+  }
   stats.focusScore = focusScore(stats);
   return stats;
 }
 
-/** `{ [date]: stats }` for every day in the window that has uploaded usage. */
+/** Every app entry of a day, with its hour (null for Screen Time days). */
+function dayApps(day) {
+  if (day.summary) return day.summary.apps.map((app) => ({ ...app, hour: null }));
+  return day.hours.flatMap((h) => h.apps.map((app) => ({ ...app, hour: h.hour })));
+}
+
+/** `{ [date]: stats }` for every day in the window that has usage. */
 async function loadDayStats(store, accountId, first, last, throughHour) {
-  const days = await store.getUsageDays(accountId, first, last);
+  const days = await getUsageDays(store, accountId, first, last);
   return Object.fromEntries(days.map((day) => [day.date, dayStats(day, throughHour)]));
 }
 
@@ -61,6 +113,10 @@ async function dailySummary(store, account, now) {
 
   const [start, end] = time.utcBounds(account.timezone, today, today);
   const hasCheckedInToday = (await store.listCheckInsBetween(account.id, start, end)).length > 0;
+  // Today's steps so far and last night's sleep (stored under the morning it ended); null until reported.
+  const [health] = await store.getHealthDays(account.id, today, today);
+  const steps = health?.steps ?? null;
+  const sleepMinutes = health?.sleepMinutes ?? null;
 
   if (!current) {
     // Nothing uploaded yet today. The app's type has no nulls here, so zeros.
@@ -74,21 +130,30 @@ async function dailySummary(store, account, now) {
       pickupsChangePct: 0,
       notifications: 0,
       longestFocusMinutes: 0,
+      steps,
+      sleepMinutes,
       hasCheckedInToday,
     };
   }
 
-  const average = (key) => (previousWeek.length ? mean(previousWeek.map((s) => s[key])) : null);
+  const average = (key) => {
+    const values = known(previousWeek.map((s) => s[key]));
+    return values.length ? mean(values) : null;
+  };
+  const scoreChange =
+    current.focusScore !== null && yesterday?.focusScore != null ? current.focusScore - yesterday.focusScore : 0;
   return {
     date: today,
     focusScore: current.focusScore,
-    focusScoreChange: yesterday ? current.focusScore - yesterday.focusScore : 0,
+    focusScoreChange: scoreChange,
     screenTimeMinutes: toMinutes(current.screenSeconds),
     screenTimeChangePct: pctChange(current.screenSeconds, average('screenSeconds')),
     pickups: current.pickups,
     pickupsChangePct: pctChange(current.pickups, average('pickups')),
     notifications: current.notifications,
     longestFocusMinutes: current.longestFocusMinutes,
+    steps,
+    sleepMinutes,
     hasCheckedInToday,
   };
 }
@@ -121,14 +186,14 @@ async function dailyHealth(store, account, now, days) {
 async function activityReport(store, account, now, range) {
   const today = time.localToday(account.timezone, now);
   const first = time.addDays(today, -(RANGE_DAYS[range] - 1));
-  const days = await store.getUsageDays(account.id, first, today);
+  const days = await getUsageDays(store, account.id, first, today);
   const stats = Object.fromEntries(days.map((day) => [day.date, dayStats(day)]));
-  const apps = days.flatMap((day) => day.hours.flatMap((h) => h.apps.map((app) => ({ ...app, hour: h.hour }))));
+  const apps = days.flatMap(dayApps);
 
   let timeline;
   if (range === 'day') {
     const byHour = new Array(24).fill(0);
-    for (const app of apps) byHour[app.hour] += app.seconds;
+    for (const app of apps) if (app.hour !== null) byHour[app.hour] += app.seconds;
     timeline = byHour.map((seconds, hour) => ({
       key: String(hour),
       label: time.hourLabel(hour),
@@ -149,7 +214,8 @@ async function activityReport(store, account, now, range) {
     byCategory.set(app.category, (byCategory.get(app.category) ?? 0) + app.seconds);
     const total = byApp.get(app.appId) ?? { id: app.appId, appName: app.appName, category: app.category, seconds: 0, opens: 0 };
     total.seconds += app.seconds;
-    total.opens += app.opens;
+    // Screen Time doesn't report opens; one unknown makes the total unknown.
+    total.opens = total.opens === null || app.opens == null ? null : total.opens + app.opens;
     byApp.set(app.appId, total);
   }
   const bySecondsDesc = (a, b) => b.seconds - a.seconds || (a.id ?? a.category).localeCompare(b.id ?? b.category);
@@ -160,8 +226,8 @@ async function activityReport(store, account, now, range) {
     range,
     totalMinutes: toMinutes(totalSeconds),
     dailyAverageMinutes: dayList.length ? toMinutes(totalSeconds / dayList.length) : 0,
-    pickups: sum(dayList.map((s) => s.pickups)),
-    notifications: sum(dayList.map((s) => s.notifications)),
+    pickups: sumKnown(dayList.map((s) => s.pickups)),
+    notifications: sumKnown(dayList.map((s) => s.notifications)),
     timeline,
     categories: [...byCategory]
       .map(([category, seconds]) => ({ category, seconds }))
@@ -184,6 +250,7 @@ async function insightsReport(store, account, now, range) {
   const scores = {};
   const previousScores = [];
   for (const [date, s] of Object.entries(stats)) {
+    if (s.focusScore === null) continue;
     if (date >= first) scores[date] = s.focusScore;
     else previousScores.push(s.focusScore);
   }
