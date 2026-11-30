@@ -183,6 +183,12 @@ POST /v1/screen-time/usage
 
 `group` is `total` (every app), `social`, `entertainment`, `communication` or `productivity`. The extension can't set headers reliably, so it may send its key as `"key"` in the body, with any Content-Type. The app also re-sends recorded milestones with a `date` (up to 7 days back) when it opens, in case a post was lost. Each milestone is stored once; a group's minutes for a day are its highest milestone, so repeats and late arrivals are safe. A milestone without a `date` that is larger than the minutes since local midnight is counted for the day before (sent just before midnight, arrived just after).
 
+## AI insights
+
+The Insights tab's "What we noticed" cards are written by a free [Ollama](https://ollama.com) model. The server computes facts from the participant's own data (averages, trends, and how mood, anxiety, sleep quality, energy and focus differ on high and low days of screen time, steps or sleep); the model picks the useful ones and writes them up citing fact ids. Insights citing unknown facts, or numbers not in a cited fact, are dropped, so nothing shown is invented. Writing runs in the background (the app shows "Analyzing your data…" meanwhile), needs 3 days with data, and is cached per participant for an hour.
+
+Set `OLLAMA_API_KEY` (from <https://ollama.com/settings/keys>) to use Ollama Cloud's free tier; `OLLAMA_MODEL` picks the model (default `gemma4:31b`). `OLLAMA_HOST` points at a self-hosted Ollama instead. With neither set, insights are off and the app says so.
+
 ## Study data
 
 `npm run export` writes one CSV per table and view to `exports/<time>/` (ignored by git), with participants identified by study ID only: no emails or account ids. It reads the same database settings as the server. For the Railway database, run it on your computer with `EXPORT_DATABASE_URL` set to the Postgres service's public URL (`DATABASE_PUBLIC_URL` on its **Variables** tab).
