@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText, Button, Card, Divider } from '@/components/ui';
+import { submitCheckIn } from '@/device/checkInQueue';
 import { haptics } from '@/device/haptics';
-import { api, ApiError } from '@/services';
+import { ApiError } from '@/services';
 import { MAX_FONT_SCALE, useStyles, useTheme, type Theme } from '@/theme';
 import type { CheckIn, Rating } from '@/types/models';
 
@@ -11,8 +12,11 @@ import { RatingScale } from './RatingScale';
 
 const NOTE_MAX_LENGTH = 280;
 
+/** The daily survey (EMA). Every question is answered 1–5. */
 const QUESTIONS = [
   { key: 'mood', label: 'Mood', lowLabel: 'Low', highLabel: 'Great' },
+  { key: 'anxiety', label: 'Anxiety', lowLabel: 'Calm', highLabel: 'Very anxious' },
+  { key: 'sleepQuality', label: 'Sleep last night', lowLabel: 'Poor', highLabel: 'Great' },
   { key: 'energy', label: 'Energy', lowLabel: 'Drained', highLabel: 'Energized' },
   { key: 'focus', label: 'Focus', lowLabel: 'Scattered', highLabel: 'Sharp' },
 ] as const;
@@ -20,7 +24,8 @@ const QUESTIONS = [
 type RatingKey = (typeof QUESTIONS)[number]['key'];
 
 export interface CheckInFormProps {
-  onSaved: (checkIn: CheckIn) => void;
+  /** `queued` is true when there was no connection and it will upload later. */
+  onSaved: (checkIn: CheckIn, queued: boolean) => void;
 }
 
 export function CheckInForm({ onSaved }: CheckInFormProps) {
@@ -35,15 +40,22 @@ export function CheckInForm({ onSaved }: CheckInFormProps) {
   const isComplete = QUESTIONS.every((q) => ratings[q.key] !== undefined);
 
   async function handleSave() {
-    const { mood, energy, focus } = ratings;
-    if (!mood || !energy || !focus) return;
+    const { mood, anxiety, sleepQuality, energy, focus } = ratings;
+    if (!mood || !anxiety || !sleepQuality || !energy || !focus) return;
 
     setIsSaving(true);
     setError(undefined);
     try {
-      const checkIn = await api.createCheckIn({ mood, energy, focus, note: note.trim() || undefined });
+      const { checkIn, queued } = await submitCheckIn({
+        mood,
+        anxiety,
+        sleepQuality,
+        energy,
+        focus,
+        note: note.trim() || undefined,
+      });
       haptics.success();
-      onSaved(checkIn);
+      onSaved(checkIn, queued);
     } catch (caught) {
       setError(
         caught instanceof ApiError ? caught.message : 'Your check-in could not be saved. Please try again.',
@@ -107,7 +119,7 @@ export function CheckInForm({ onSaved }: CheckInFormProps) {
       />
       {!isComplete && (
         <AppText variant="footnote" tone="tertiary" align="center" style={styles.hint}>
-          Rate all three to save.
+          Answer all {QUESTIONS.length} to save.
         </AppText>
       )}
     </Card>

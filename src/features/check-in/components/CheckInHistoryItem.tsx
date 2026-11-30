@@ -18,6 +18,8 @@ export function CheckInHistoryItem({ checkIn }: { checkIn: CheckIn }) {
       </View>
       <View style={styles.ratings}>
         <Tag label={`Mood ${checkIn.mood}/5`} />
+        {checkIn.anxiety !== undefined && <Tag label={`Anxiety ${checkIn.anxiety}/5`} />}
+        {checkIn.sleepQuality !== undefined && <Tag label={`Sleep ${checkIn.sleepQuality}/5`} />}
         <Tag label={`Energy ${checkIn.energy}/5`} />
         <Tag label={`Focus ${checkIn.focus}/5`} />
       </View>

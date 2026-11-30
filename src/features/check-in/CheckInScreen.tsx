@@ -22,10 +22,10 @@ import { CheckInHistoryItem } from './components/CheckInHistoryItem';
 
 export default function CheckInScreen() {
   const recent = useAsync(() => api.getRecentCheckIns(5));
-  const [savedCheckIn, setSavedCheckIn] = useState<CheckIn | null>(null);
+  const [saved, setSaved] = useState<{ checkIn: CheckIn; queued: boolean } | null>(null);
 
-  const handleSaved = (checkIn: CheckIn) => {
-    setSavedCheckIn(checkIn);
+  const handleSaved = (checkIn: CheckIn, queued: boolean) => {
+    setSaved({ checkIn, queued });
     recent.revalidate();
   };
 
@@ -33,12 +33,12 @@ export default function CheckInScreen() {
     <Screen onRefresh={recent.refresh} refreshing={recent.isRefreshing}>
       <ScreenHeader
         title="Check-In"
-        subtitle="Rate how you're doing right now. Over time, SmartFocus connects this to your phone habits."
+        subtitle="Your daily survey: how you're doing right now. Over time, SmartFocus connects this to your phone habits."
       />
 
       <Section>
-        {savedCheckIn ? (
-          <CheckInSaved onStartNew={() => setSavedCheckIn(null)} />
+        {saved ? (
+          <CheckInSaved queued={saved.queued} onStartNew={() => setSaved(null)} />
         ) : (
           <CheckInForm onSaved={handleSaved} />
         )}
@@ -67,17 +67,19 @@ export default function CheckInScreen() {
   );
 }
 
-function CheckInSaved({ onStartNew }: { onStartNew: () => void }) {
+function CheckInSaved({ queued, onStartNew }: { queued: boolean; onStartNew: () => void }) {
   const styles = useStyles(createStyles);
 
   return (
     <Card padding="xl" style={styles.saved}>
-      <IconBadge name="checkmark" tone="success" />
+      <IconBadge name={queued ? 'cloud-offline-outline' : 'checkmark'} tone="success" />
       <AppText variant="headline" accessibilityLiveRegion="polite" style={styles.savedTitle}>
-        Check-in saved
+        {queued ? 'Saved on your phone' : 'Check-in saved'}
       </AppText>
       <AppText variant="callout" tone="secondary">
-        Thanks. Check in again anytime something changes.
+        {queued
+          ? "You're offline, so it will upload automatically when you're back online. It keeps the time you answered."
+          : 'Thanks. Check in again anytime something changes.'}
       </AppText>
       <Button title="New check-in" variant="secondary" size="sm" onPress={onStartNew} style={styles.savedAction} />
     </Card>
