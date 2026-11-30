@@ -13,13 +13,13 @@ export const exportSupported = Platform.OS !== 'web';
  * share sheet (Save to Files, AirDrop, Mail, ...).
  */
 export async function exportMyData(): Promise<void> {
-  const [account, checkIns, activity, insights, dataSources, steps] = await Promise.all([
+  const [account, checkIns, activity, insights, dataSources, health] = await Promise.all([
     api.getMe(),
     api.getRecentCheckIns(100),
     api.getActivityReport('month'),
     api.getInsightsReport('month'),
     api.getDataSources(),
-    api.getDailySteps(28),
+    api.getDailyHealth(28),
   ]);
   const contents = {
     exportedAt: new Date().toISOString(),
@@ -27,7 +27,7 @@ export async function exportMyData(): Promise<void> {
     checkIns,
     activity,
     insights,
-    steps,
+    health,
     dataSources,
   };
 

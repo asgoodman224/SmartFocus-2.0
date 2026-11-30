@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { clearPendingCheckIns, uploadPendingCheckIns } from '@/device/checkInQueue';
 import { stopAllScreenTime } from '@/device/screenTime';
 import { api, ApiError } from '@/services';
 import { setAuthToken, setUnauthorizedHandler } from '@/services/http';
@@ -12,7 +13,7 @@ interface AuthContextValue {
   status: AuthStatus;
   account: Account | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, options?: { emailReminders?: boolean }) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateAccount: (changes: AccountUpdate) => Promise<void>;
 }
@@ -79,20 +80,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (email: string, password: string, options: { emailReminders?: boolean } = {}) => {
-      const { token, account } = await api.signUp({
-        email,
-        password,
-        timezone: deviceTimeZone(),
-        emailReminders: options.emailReminders ?? false,
-      });
+    async (email: string, password: string) => {
+      const { token, account } = await api.signUp({ email, password, timezone: deviceTimeZone() });
       await startSession(token, account);
     },
     [startSession],
   );
 
   const signOut = useCallback(async () => {
-    // Stop Screen Time first, so another account on this phone never gets this one's usage.
+    // Send any waiting check-ins while still signed in, then forget them and stop
+    // Screen Time, so another account on this phone never gets this one's data.
+    await uploadPendingCheckIns().catch(() => 0);
+    await clearPendingCheckIns().catch(() => {});
     await stopAllScreenTime().catch(() => {});
     // Clear locally even if the server can't be reached.
     await api.signOut().catch(() => {});

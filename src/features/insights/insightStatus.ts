@@ -34,6 +34,13 @@ export function insightsPlaceholder(report: InsightsReport): Omit<EmptyStateProp
         title: 'Nothing stands out yet',
         message: 'Nothing in your recent data stood out. Check back after a few more days.',
       };
+    default:
+      // The study server doesn't write insights yet.
+      return {
+        icon: 'bulb-outline',
+        title: 'Insights are coming',
+        message: 'Written insights will appear here in a later version. Your data is already being collected.',
+      };
   }
 }
 

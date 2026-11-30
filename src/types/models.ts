@@ -40,10 +40,33 @@ export interface DailyUsagePoint {
 }
 
 /** GET /v1/motion/daily?days= */
-export interface DailyStepsPoint {
+/** GET /v1/health/daily: one local day from Apple Health (null = no data that day). */
+export interface DailyHealthPoint {
   date: string;
-  /** Null for days the phone didn't report. */
   steps: number | null;
+  sleepMinutes: number | null;
+  exerciseMinutes: number | null;
+  distanceMeters: number | null;
+}
+
+/** PUT /v1/health/days/{date}: one local day's health totals. Replaces the whole day. */
+export interface HealthDayUpload {
+  steps: number | null;
+  /** Minutes asleep the night that ended on this morning. */
+  sleepMinutes: number | null;
+  /** Bedtime and wake time of that night, ISO 8601. */
+  sleepStart: string | null;
+  sleepEnd: string | null;
+}
+
+/** PUT /v1/me/device: the phone, reported on every sync. */
+export interface DeviceReport {
+  installId: string;
+  platform: 'ios';
+  manufacturer: string;
+  model: string;
+  osVersion: string;
+  appVersion: string | null;
 }
 
 export interface CategoryUsage {
@@ -116,9 +139,10 @@ export interface InsightsReport {
   focusTrend: ScorePoint[];
   /** Written by AI from the user's own data; every number comes from computed facts. */
   insights: Insight[];
-  insightsStatus: InsightsStatus;
+  /** Absent until the study server writes insights (the AI phase). */
+  insightsStatus?: InsightsStatus;
   /** True after several low-mood check-ins this week: show where to find support. */
-  showSupportResources: boolean;
+  showSupportResources?: boolean;
 }
 
 export type Rating = 1 | 2 | 3 | 4 | 5;
@@ -127,13 +151,29 @@ export interface CheckIn {
   id: string;
   createdAt: string;
   mood: Rating;
+  /** 1 = calm, 5 = very anxious. */
+  anxiety?: Rating;
+  /** How well they slept last night. */
+  sleepQuality?: Rating;
+  energy: Rating;
+  focus: Rating;
+  note?: string;
+  /** The phone's id for this check-in; the API saves each one only once. */
+  clientId?: string;
+}
+
+/** The daily survey's answers. */
+export interface CheckInAnswers {
+  mood: Rating;
+  anxiety: Rating;
+  sleepQuality: Rating;
   energy: Rating;
   focus: Rating;
   note?: string;
 }
 
-/** POST /v1/check-ins request body. */
-export type CheckInCreate = Omit<CheckIn, 'id' | 'createdAt'>;
+/** POST /v1/check-ins request body. `createdAt` is when it was made (it may upload later). */
+export type CheckInCreate = CheckInAnswers & { clientId?: string; createdAt?: string };
 
 export type DataSourceStatus = 'connected' | 'notConnected' | 'unavailable';
 
@@ -150,23 +190,21 @@ export interface DataSource {
 /** GET /v1/me */
 export interface Account {
   id: string;
+  /** The participant's code in the research data, e.g. "SF-3F9A2C". */
+  studyId: string;
   email: string;
   /** IANA time zone, e.g. "America/New_York". Reports use the user's local days. */
   timezone: string;
-  /** Daily check-in reminder email, sent in the evening if there's no check-in yet. */
-  emailReminders: boolean;
 }
 
 /** PATCH /v1/me request body. */
-export type AccountUpdate = Partial<Pick<Account, 'timezone' | 'emailReminders'>>;
+export type AccountUpdate = Pick<Account, 'timezone'>;
 
 /** POST /v1/auth/sign-in and /v1/auth/sign-up request body. */
 export interface Credentials {
   email: string;
   password: string;
   timezone: string;
-  /** Sign-up only. */
-  emailReminders?: boolean;
 }
 
 export interface AuthResponse {

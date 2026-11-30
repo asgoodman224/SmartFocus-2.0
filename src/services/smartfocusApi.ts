@@ -6,12 +6,14 @@ import type {
   CheckIn,
   CheckInCreate,
   Credentials,
-  DailyStepsPoint,
+  DailyHealthPoint,
   DailySummary,
   DailyUsagePoint,
   DataSource,
   DataSourceId,
   DataSourceStatus,
+  DeviceReport,
+  HealthDayUpload,
   InsightsReport,
   ScreenTimeMilestone,
   TimeRange,
@@ -54,18 +56,19 @@ export function getWeeklyScreenTime(): Promise<DailyUsagePoint[]> {
   return request('/v1/usage/daily?days=7');
 }
 
-export function getDailySteps(days = 7): Promise<DailyStepsPoint[]> {
-  return request(`/v1/motion/daily?days=${days}`);
+/** Steps and sleep per day for the last `days` days, oldest first. */
+export function getDailyHealth(days = 7): Promise<DailyHealthPoint[]> {
+  return request(`/v1/health/daily?days=${days}`);
 }
 
-/** Uploads one local day's step count (`date` is YYYY-MM-DD). Replaces any earlier upload. */
-export function uploadStepsDay(date: string, steps: number): Promise<void> {
-  return request(`/v1/motion/days/${date}`, { method: 'PUT', body: JSON.stringify({ steps }) });
+/** Uploads one local day's steps and sleep (`date` is YYYY-MM-DD). Replaces any earlier upload. */
+export function uploadHealthDay(date: string, day: HealthDayUpload): Promise<void> {
+  return request(`/v1/health/days/${date}`, { method: 'PUT', body: JSON.stringify(day) });
 }
 
-/** Uploads one night's sleep (`date` = the morning it ended). Replaces any earlier upload. */
-export function uploadSleepDay(date: string, minutesAsleep: number): Promise<void> {
-  return request(`/v1/sleep/days/${date}`, { method: 'PUT', body: JSON.stringify({ minutesAsleep }) });
+/** Reports this phone (model, iOS and app version), which also records the sync time. */
+export function reportDevice(device: DeviceReport): Promise<void> {
+  return request('/v1/me/device', { method: 'PUT', body: JSON.stringify(device) });
 }
 
 export function getActivityReport(range: TimeRange): Promise<ActivityReport> {
@@ -101,9 +104,4 @@ export function sendScreenTimeUsage(milestone: ScreenTimeMilestone): Promise<voi
 /** Creates the key the Screen Time monitor signs its posts with. A new key replaces the old one. */
 export function createScreenTimeKey(): Promise<{ key: string }> {
   return request('/v1/screen-time/key', { method: 'POST' });
-}
-
-/** Creates the key for Shortcuts automations. A new key replaces the old one. */
-export function createAutomationKey(): Promise<{ key: string }> {
-  return request('/v1/automation-key', { method: 'POST' });
 }

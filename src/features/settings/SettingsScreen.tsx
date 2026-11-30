@@ -118,8 +118,7 @@ function confirmSignOut(signOut: () => Promise<void>) {
 
 export default function SettingsScreen() {
   const { preference, setPreference } = useThemePreference();
-  const { account, signOut, updateAccount } = useAuth();
-  const [isSavingEmail, setIsSavingEmail] = useState(false);
+  const { account, signOut } = useAuth();
   const appLock = useAppLock();
   const dataSources = useAsync(() => api.getDataSources());
   const { revalidate: revalidateSources } = dataSources;
@@ -143,17 +142,6 @@ export default function SettingsScreen() {
     }
   }
 
-  async function toggleEmailReminder(enabled: boolean) {
-    setIsSavingEmail(true);
-    try {
-      await updateAccount({ emailReminders: enabled });
-    } catch (caught) {
-      Alert.alert('Could not save', caught instanceof Error ? caught.message : 'Please try again.');
-    } finally {
-      setIsSavingEmail(false);
-    }
-  }
-
   async function handleExport() {
     setIsExporting(true);
     try {
@@ -172,6 +160,14 @@ export default function SettingsScreen() {
       <Section title="Account">
         <ListGroup>
           <ListRow icon="person-circle-outline" title={account?.email ?? 'Signed in'} subtitle={account?.timezone} />
+          {account?.studyId && (
+            <ListRow
+              icon="finger-print-outline"
+              title="Study ID"
+              subtitle="Identifies your data in the research study, instead of your email"
+              trailing={<Tag label={account.studyId} />}
+            />
+          )}
           <ListRow
             icon="log-out-outline"
             title="Sign out"
@@ -194,7 +190,7 @@ export default function SettingsScreen() {
         title="Data sources"
         description={
           Platform.OS === 'ios'
-            ? 'SmartFocus only reads the signals you turn on. App usage comes from Screen Time and Shortcuts (Activity tab).'
+            ? 'SmartFocus only reads the signals you turn on. App usage comes from Screen Time (Activity tab).'
             : 'SmartFocus only reads the signals you turn on.'
         }
       >
@@ -226,19 +222,6 @@ export default function SettingsScreen() {
 
       <Section title="Notifications">
         <ListGroup>
-          <ListRow
-            icon="mail-outline"
-            title="Email reminder"
-            subtitle={`8:00 PM if you haven't checked in${account ? `, to ${account.email}` : ''}`}
-            trailing={
-              <Toggle
-                value={account?.emailReminders ?? false}
-                onValueChange={(on) => void toggleEmailReminder(on)}
-                disabled={!account || isSavingEmail}
-                accessibilityLabel="Daily email reminder"
-              />
-            }
-          />
           <ListRow
             icon="alarm-outline"
             title="Phone reminder"
