@@ -24,6 +24,8 @@ test('week report with no data', async () => {
     checkInCount: 0,
     focusTrend: [],
     insights: [],
+    insightsStatus: 'notEnoughData',
+    showSupportResources: false,
   });
 });
 

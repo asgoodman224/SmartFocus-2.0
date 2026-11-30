@@ -1,5 +1,6 @@
 const express = require('express');
 
+const { createInsightService } = require('./aiInsights');
 const config = require('./config');
 const { HttpError } = require('./validation');
 const auth = require('./auth');
@@ -18,8 +19,9 @@ const wellnessRoutes = require('./routes/wellness');
  * @param {object} deps
  * @param {object} deps.store  Storage (see src/store/index.js)
  * @param {() => Date} [deps.now]  The current time; tests pin it
+ * @param {object} [deps.insights]  AI insight service (see aiInsights.js); off by default
  */
-function createApp({ store, now = () => new Date() }) {
+function createApp({ store, now = () => new Date(), insights = createInsightService({ generate: null }) }) {
   const app = express();
   app.disable('x-powered-by');
   // Behind one proxy on Railway (and Cloudflare tunnels): req.ip is the phone's address.
@@ -33,7 +35,7 @@ function createApp({ store, now = () => new Date() }) {
     req.account = account;
     next();
   };
-  const deps = { store, now, requireAccount, bearerToken };
+  const deps = { store, now, requireAccount, bearerToken, insights };
 
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
   app.use('/v1', authRoutes(deps));

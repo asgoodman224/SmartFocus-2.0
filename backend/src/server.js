@@ -1,3 +1,4 @@
+const { createAi } = require('./aiProvider');
 const { createApp } = require('./app');
 const config = require('./config');
 const { addDemoAccount, EMAIL, PASSWORD } = require('./demoData');
@@ -19,7 +20,10 @@ async function main() {
     console.log(`Demo account ready: ${EMAIL} / ${PASSWORD}`);
   }
 
-  const server = createApp({ store }).listen(config.port, () => {
+  const { insights, description } = createAi();
+  console.log(`AI insights: ${description}`);
+
+  const server = createApp({ store, insights }).listen(config.port, () => {
     console.log(`SmartFocus API running on port ${config.port}`);
   });
 

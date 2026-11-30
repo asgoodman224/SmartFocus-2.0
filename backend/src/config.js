@@ -41,6 +41,18 @@ const config = {
   // Most hosted databases need SSL. DATABASE_SSL=true turns it on without
   // checking the certificate (fine for this project; not for real patient data).
   databaseSsl: flag(process.env.DATABASE_SSL),
+
+  // AI insights ("What we noticed"), written by a free Ollama model. With
+  // OLLAMA_API_KEY they use Ollama Cloud (https://ollama.com); OLLAMA_HOST
+  // points at a self-hosted Ollama instead. Neither set (or AI_PROVIDER=off)
+  // turns insights off.
+  aiProvider:
+    process.env.AI_PROVIDER || (process.env.OLLAMA_API_KEY || process.env.OLLAMA_HOST ? 'ollama' : 'off'),
+  ollama: {
+    host: process.env.OLLAMA_HOST || 'https://ollama.com',
+    model: process.env.OLLAMA_MODEL || 'gemma4:31b',
+    apiKey: process.env.OLLAMA_API_KEY || null,
+  },
 };
 
 module.exports = config;

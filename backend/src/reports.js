@@ -294,4 +294,4 @@ async function insightsReport(store, account, now, range) {
   };
 }
 
-module.exports = { dailySummary, dailyUsage, dailyHealth, activityReport, insightsReport };
+module.exports = { dailySummary, dailyUsage, dailyHealth, activityReport, insightsReport, dayStats, dayApps, getUsageDays };
