@@ -1,2 +1,4 @@
 node_modules/
 .env
+# Study data exports (participant data): never commit.
+exports/

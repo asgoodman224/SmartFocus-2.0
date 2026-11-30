@@ -11,7 +11,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "export": "node scripts/export-study-data.js",
+    "verify": "node scripts/verify-collection.js"
   },
   "dependencies": {
     "dotenv": "^18.0.4",
