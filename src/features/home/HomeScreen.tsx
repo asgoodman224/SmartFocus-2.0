@@ -13,6 +13,7 @@ import { api } from '@/services';
 import { useStyles, type Theme } from '@/theme';
 import { formatLongDate, getGreeting } from '@/utils/format';
 
+import { DataCollectionCard } from './components/DataCollectionCard';
 import { StepsCard } from './components/StepsCard';
 import { TodaySummaryCard } from './components/TodaySummaryCard';
 import { WeeklyScreenTimeCard } from './components/WeeklyScreenTimeCard';
@@ -40,6 +41,9 @@ export default function HomeScreen() {
   return (
     <Screen onRefresh={refreshAll} refreshing={summary.isRefreshing}>
       <ScreenHeader eyebrow={formatLongDate()} title={getGreeting()} />
+
+      {/* Hidden once everything is on. */}
+      <DataCollectionCard />
 
       <Section title="Today">
         <AsyncContent state={summary}>
