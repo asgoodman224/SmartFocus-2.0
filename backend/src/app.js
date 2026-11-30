@@ -8,6 +8,7 @@ const checkInRoutes = require('./routes/checkIns');
 const dataSourceRoutes = require('./routes/dataSources');
 const healthRoutes = require('./routes/health');
 const insightRoutes = require('./routes/insights');
+const screenTimeRoutes = require('./routes/screenTime');
 const usageRoutes = require('./routes/usage');
 const wellnessRoutes = require('./routes/wellness');
 
@@ -38,6 +39,7 @@ function createApp({ store, now = () => new Date() }) {
   app.use('/v1', authRoutes(deps));
   app.use('/v1', usageRoutes(deps));
   app.use('/v1/insights', insightRoutes(deps));
+  app.use('/v1/screen-time', screenTimeRoutes(deps));
   app.use('/v1/check-ins', checkInRoutes(deps));
   app.use('/v1/data-sources', dataSourceRoutes(deps));
   app.use('/v1/health', healthRoutes(deps));

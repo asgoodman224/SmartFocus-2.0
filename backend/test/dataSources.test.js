@@ -8,7 +8,7 @@ test('sources default to not connected', async () => {
   const client = await signedInClient();
   const { body } = await client.get('/v1/data-sources');
 
-  assert.deepEqual(body.map((s) => s.id), ['appUsage', 'notifications', 'motion']);
+  assert.deepEqual(body.map((s) => s.id), ['appUsage', 'notifications', 'motion', 'sleep']);
   assert.deepEqual(new Set(body.map((s) => s.status)), new Set(['notConnected']));
   assert.equal(body[1].label, 'Notification activity');
 });
@@ -21,7 +21,12 @@ test('update status', async () => {
 
   await client.put('/v1/data-sources/appUsage', { status: 'unavailable' });
   const statuses = Object.fromEntries((await client.get('/v1/data-sources')).body.map((s) => [s.id, s.status]));
-  assert.deepEqual(statuses, { appUsage: 'unavailable', notifications: 'notConnected', motion: 'notConnected' });
+  assert.deepEqual(statuses, {
+    appUsage: 'unavailable',
+    notifications: 'notConnected',
+    motion: 'notConnected',
+    sleep: 'notConnected',
+  });
 });
 
 test('update rejects unknown source or status', async () => {

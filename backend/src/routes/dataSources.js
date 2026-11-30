@@ -16,6 +16,10 @@ const DATA_SOURCES = {
     label: 'Physical activity',
     description: "Steps and movement from your phone's motion sensors.",
   },
+  sleep: {
+    label: 'Sleep',
+    description: 'Hours asleep from Apple Health (iPhone or Apple Watch).',
+  },
 };
 
 const describe = (id, status) => ({ id, ...DATA_SOURCES[id], status });

@@ -67,10 +67,14 @@ const schemas = {
     ),
     kind: optional(z.enum(['morning', 'midday', 'evening', 'anytime'])),
     sleepQuality: optional(rating),
+    anxiety: optional(rating),
+    // A random id from the phone. Sending the same one again returns the
+    // check-in already saved, so retries never make duplicates.
+    clientId: optional(z.string().regex(/^[\w-]{8,64}$/, 'must be 8-64 letters, digits, - or _')),
   }),
   checkInList: z.object({ limit: queryInt(1, 100, 5) }),
 
-  dataSourceId: z.enum(['appUsage', 'notifications', 'motion']),
+  dataSourceId: z.enum(['appUsage', 'notifications', 'motion', 'sleep']),
   dataSourceUpdate: z.object({ status: z.enum(['connected', 'notConnected', 'unavailable']) }),
 
   isoDate: z.iso.date(),
@@ -85,6 +89,13 @@ const schemas = {
     steps: healthValue(0),
     exerciseMinutes: healthValue(0, 1440),
     distanceMeters: healthValue(0),
+  }),
+
+  screenTimeUsage: z.object({
+    group: z.enum(['total', 'social', 'entertainment', 'communication', 'productivity']),
+    minutes: int(0, 1440),
+    // Set when the app re-sends a recorded milestone; the monitor sends none.
+    date: z.iso.date().optional(),
   }),
 
   wellnessDayUpload: z.object({

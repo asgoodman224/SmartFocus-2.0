@@ -44,7 +44,8 @@ test('sign-up returns a token and the account', async () => {
   assert.equal(body.account.timezone, 'Europe/Berlin');
   const me = await client.get('/v1/me');
   assert.deepEqual(me.body, body.account);
-  assert.deepEqual(Object.keys(me.body).sort(), ['email', 'id', 'timezone']);
+  assert.deepEqual(Object.keys(me.body).sort(), ['email', 'id', 'studyId', 'timezone']);
+  assert.match(me.body.studyId, /^SF-[0-9A-F]{6}$/);
 });
 
 test('sign-up validation', async () => {

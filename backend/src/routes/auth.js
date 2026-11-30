@@ -6,7 +6,7 @@ const { EmailTakenError } = require('../store');
 const { HttpError, parse, schemas } = require('../validation');
 
 /** Only these fields ever leave the server (never the password hash). */
-const publicAccount = ({ id, email, timezone }) => ({ id, email, timezone });
+const publicAccount = ({ id, studyId, email, timezone }) => ({ id, studyId, email, timezone });
 
 module.exports = function authRoutes({ store, now, requireAccount, bearerToken }) {
   const router = express.Router();

@@ -80,4 +80,28 @@ async function endSession(store, token) {
   await store.deleteSession(hashToken(token));
 }
 
-module.exports = { hashPassword, verifyPassword, authenticate, startSession, accountForToken, endSession };
+/** Keys for the iPhone's Screen Time monitor last this long; creating a new one revokes the old. */
+const DEVICE_KEY_DAYS = 3650;
+
+/** Like startSession, for a device key. Returns the token and its stored hash. */
+async function startLongLivedSession(store, account, now) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = hashToken(token);
+  await store.createSession({
+    tokenHash,
+    accountId: account.id,
+    createdAt: now,
+    expiresAt: new Date(now.getTime() + DEVICE_KEY_DAYS * 24 * 60 * 60 * 1000),
+  });
+  return { token, tokenHash };
+}
+
+module.exports = {
+  hashPassword,
+  verifyPassword,
+  authenticate,
+  startSession,
+  startLongLivedSession,
+  accountForToken,
+  endSession,
+};
